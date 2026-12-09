@@ -27,6 +27,7 @@ export interface SdsSelection {
   revisionId: string
 }
 export interface SdsLibrary {
+  binderOnly?: boolean
   version: number
   folders: ExplorerFolder[]
   sheets: SdsSheet[]

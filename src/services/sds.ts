@@ -30,8 +30,8 @@ export async function sdsCommand<T = { ok: boolean }>(
   })
   return (await call({ ...data, action })).data
 }
-export function loadSds(jobId = '', metadataOnly = false) {
-  return sdsCommand<SdsLibrary>('load', { jobId, metadataOnly })
+export function loadSds(jobId = '', metadataOnly = false, binderOnly = false) {
+  return sdsCommand<SdsLibrary>('load', { jobId, metadataOnly, binderOnly })
 }
 
 export interface SdsPage {

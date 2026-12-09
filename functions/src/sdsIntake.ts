@@ -1,6 +1,7 @@
 import { HttpsError } from 'firebase-functions/v2/https'
 
-export const SDS_MASTER_CAPACITY = 10000
+export const SDS_MASTER_CAPACITY = 50_000
+const SDS_IMPORT_BATCH_LIMIT = 10_000
 export interface SdsImportRow {
   path: string
   size: number
@@ -31,7 +32,7 @@ export function validateImportIndex(value: unknown): SdsImportRow[] {
     index.version !== 1 ||
     !Array.isArray(index.files) ||
     !index.files.length ||
-    index.files.length > SDS_MASTER_CAPACITY
+    index.files.length > SDS_IMPORT_BATCH_LIMIT
   )
     throw new HttpsError('invalid-argument', 'Use index version 1 with 1–10,000 files.')
   const seen = new Set<string>()

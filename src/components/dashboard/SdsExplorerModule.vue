@@ -175,10 +175,20 @@ async function reload() {
   editor.value = ''
   await refresh()
 }
-function beginSelection() {
+async function beginSelection() {
+  busy.value = true
+  try {
+    if (!await query.loadJobCatalog()) return false
+  } catch (e) {
+    error.value = message(e)
+    return false
+  } finally {
+    busy.value = false
+  }
   editing.value = true
   selection.value = library.value.binder.selections.map((s) => ({ ...s }))
   notice.value = ''
+  return true
 }
 function cancelSelection() {
   editing.value = false
@@ -412,7 +422,7 @@ async function menuAction(action: string, target: ExplorerMenuTarget) {
       }
     }
     if (action === 'toggle-sheet' || action === 'latest') {
-      if (!editing.value) beginSelection()
+      if (!editing.value && !await beginSelection()) return
       if (action === 'latest') latestRevision(sheet)
       else toggle(sheet)
     }
@@ -440,11 +450,11 @@ async function menuAction(action: string, target: ExplorerMenuTarget) {
     if (action === 'edit-folder' && folder) openEditor('folder', folder)
     if (action === 'remove-folder' && folder) return deleteFolder(folder)
     if (action === 'toggle-folder' && folder) {
-      if (!editing.value) beginSelection()
+      if (!editing.value && !await beginSelection()) return
       toggleFolder(folder)
     }
     if (action === 'archived-view') showArchived.value = !showArchived.value
-    if (action === 'selection') beginSelection()
+    if (action === 'selection') await beginSelection()
     if (action === 'export') return exportBook()
     if (action === 'refresh') return reload()
   }

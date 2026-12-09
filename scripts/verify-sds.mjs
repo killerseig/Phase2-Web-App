@@ -574,6 +574,36 @@ try {
   assert.equal(mixedResult.status, 'complete', mixedResult.error)
   assert.equal(mixedResult.manifest[0].pageCount, 1)
   assert.deepEqual((await db.doc('jobs/sds-job').get()).data(), before)
+  if (process.env.PHASE2_VERIFY_CAPACITY === '1') {
+    const docs = db.collection('sdsDocuments')
+    const currentCount = (await docs.count().get()).data().count
+    // Seed tiny metadata records only in the disposable emulator. The final
+    // documents use the same staged upload and saveSheet entry point as the UI.
+    for (let first = currentCount; first < 49_999; first += 1200) {
+      await Promise.all(Array.from({ length: 4 }, async (_, group) => {
+        const start = first + group * 300
+        if (start >= 49_999) return
+        const batch = db.batch()
+        for (let i = start; i < Math.min(start + 300, 49_999); i++)
+          batch.create(docs.doc('capacity-' + i), { name: 'Capacity fixture', archived: false })
+        await batch.commit()
+      }))
+    }
+    let version = (await call(admin, 'load', { metadataOnly: true })).version
+    await stage(admin, 'capacity-last')
+    await call(admin, 'saveSheet', { ...input, id: 'capacity-last', uploadId: 'capacity-last', version })
+    version++
+    await stage(admin, 'capacity-over')
+    await assert.rejects(() => call(admin, 'saveSheet', { ...input, id: 'capacity-over', uploadId: 'capacity-over', version }),
+      { code: 'resource-exhausted' })
+    assert.equal((await docs.count().get()).data().count, 50_000)
+    await call(admin, 'saveSheet', { ...input, id: 'capacity-last', uploadId: '', version, name: 'Edited at capacity' })
+    const pinned = await call(foreman, 'load', { jobId: 'sds-job', binderOnly: true })
+    assert.ok(pinned.binder.selections.length > 0)
+    assert.deepEqual(pinned.sheets.map(s => s.id).sort(), pinned.binder.selections.map(s => s.documentId).sort())
+    await denied('Unassigned binder at capacity', () => call(outsider, 'load', { jobId: 'sds-job', binderOnly: true }))
+    console.log('50,000th document accepted, 50,001st refused, existing document edited and assigned foreman binder reopened')
+  }
   console.log(
     `SDS verification passed: ${checks} permission/validation cases plus uploads, revisions, snapshots, PDF hierarchy/pagination, download expiry/revocation, and unchanged job records.`,
   )

@@ -81,7 +81,6 @@ export async function finalizeIntegrationSds(
   }
   const revisionId = randomUUID(),
     filePath = `sds-files/${id}/${revisionId}.pdf`
-  const masterCount = (await db.collection('sdsDocuments').count().get()).data().count
   await storageBucket
     .file(filePath)
     .save(bytes, {
@@ -131,7 +130,7 @@ export async function finalizeIntegrationSds(
         if (
           current.exists ||
           request.payload.expectedRevisionId !== undefined ||
-          masterCount >= SDS_MASTER_CAPACITY
+          (await tx.get(db.collection('sdsDocuments').count())).data().count >= SDS_MASTER_CAPACITY
         )
           throw new Error('Cannot create this document.')
       } else if (

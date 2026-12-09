@@ -1,6 +1,6 @@
 import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https'
-import { FieldPath, Timestamp } from 'firebase-admin/firestore'
+import { FieldPath, Timestamp, type Transaction } from 'firebase-admin/firestore'
 import { SDS_MASTER_CAPACITY, checkImportBytes, importPath, validateImportIndex } from './sdsIntake'
 import { getApp } from 'firebase-admin/app'
 import { pipeline } from 'node:stream/promises'
@@ -33,6 +33,12 @@ const stateRef = db.doc('sdsState/master')
 const foldersRef = db.collection('sdsFolders')
 const sheetsRef = db.collection('sdsDocuments')
 const exportsRef = db.collection('sdsExports')
+async function selectedSheets(tx: Transaction, selections: { documentId: string }[]) {
+  if (!selections.length) return []
+  const docs = await tx.getAll(...selections.map(s => sheetsRef.doc(s.documentId)))
+  return docs.filter(doc => doc.exists).map(doc => ({ ...doc.data(), id: doc.id }) as SdsSheet)
+}
+
 const MAX_PDF_BYTES = 20 * 1024 * 1024
 
 async function userFor(uid: string | undefined) {
@@ -236,11 +242,12 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
     }
   }
   if (action === 'load') {
+    const binderOnly = !!jobId && data.binderOnly === true
     return db.runTransaction(async (tx) => {
       const [state, folders, sheets] = await Promise.all([
         tx.get(stateRef),
         tx.get(foldersRef),
-        data.metadataOnly === true ? Promise.resolve(null) : tx.get(sheetsRef),
+        data.metadataOnly === true || binderOnly ? Promise.resolve(null) : tx.get(sheetsRef),
       ])
       const binder = jobId ? await tx.get(db.doc(`sdsBinders/${jobId}`)) : null
       const lastRequest = await tx.get(db.doc(`sdsExportRequests/${user.uid}`))
@@ -250,7 +257,10 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
       return {
         version: state.data()?.version ?? 0,
         folders: folders.docs.map((doc) => ({ ...doc.data(), id: doc.id })),
-        sheets: sheets?.docs.map((doc) => ({ ...doc.data(), id: doc.id })) ?? [],
+        sheets: binderOnly
+          ? await selectedSheets(tx, validateSelections(binder?.data()?.selections ?? []))
+          : sheets?.docs.map((doc) => ({ ...doc.data(), id: doc.id })) ?? [],
+        ...(binderOnly ? { binderOnly: true } : {}),
         binder: {
           version: binder?.data()?.version ?? 0,
           selections: binder?.data()?.selections ?? [],
@@ -300,13 +310,10 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
       const [state, folders, sheets] = await Promise.all([
         tx.get(stateRef),
         tx.get(foldersRef),
-        tx.get(sheetsRef),
+        tx.get(sheetsRef.where('folderId', '==', id).limit(1)),
       ])
       checkVersion(state.data()?.version ?? 0, data.version)
-      if (
-        folders.docs.some((f) => f.data().parentId === id) ||
-        sheets.docs.some((s) => s.data().folderId === id)
-      )
+      if (folders.docs.some((f) => f.data().parentId === id) || !sheets.empty)
         throw new HttpsError(
           'failed-precondition',
           'Move all sheets (including archived sheets) and subfolders before removing this folder.',
@@ -391,7 +398,6 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
         metadata: { cacheControl: 'private, max-age=0' },
       })
     }
-    const masterCount = (await sheetsRef.count().get()).data().count
     try {
       await db.runTransaction(async (tx) => {
         const [state, current, folders] = await Promise.all([
@@ -406,10 +412,10 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
         )
         if (!current.exists && !revisionId)
           throw new HttpsError('invalid-argument', 'A file is required for a new document.')
-        if (!current.exists && masterCount >= SDS_MASTER_CAPACITY)
+        if (!current.exists && (await tx.get(sheetsRef.count())).data().count >= SDS_MASTER_CAPACITY)
           throw new HttpsError(
             'resource-exhausted',
-            'The master library supports up to 10,000 documents.',
+            `The master library supports up to ${SDS_MASTER_CAPACITY.toLocaleString('en-US')} documents.`,
           )
         if (!revisionId && revisionDate !== current.data()?.revisionDate)
           throw new HttpsError('invalid-argument', 'Upload a file to change its revision date.')
@@ -453,11 +459,11 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
     const selections = validateSelections(data.selections)
     await db.runTransaction(async (tx) => {
       const binderRef = db.doc(`sdsBinders/${jobId}`)
-      const [binder, sheets] = await Promise.all([tx.get(binderRef), tx.get(sheetsRef)])
+      const [binder, sheets] = await Promise.all([tx.get(binderRef), selectedSheets(tx, selections)])
       checkVersion(binder.data()?.version ?? 0, data.version)
       const previous = validateSelections(binder.data()?.selections ?? [])
       for (const selection of selections) {
-        const sheet = sheets.docs.find((d) => d.id === selection.documentId)?.data()
+        const sheet = sheets.find(sheet => sheet.id === selection.documentId)
         const retained = previous.some(
           (s) => s.documentId === selection.documentId && s.revisionId === selection.revisionId,
         )
@@ -530,13 +536,14 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
           )
         }
       }
-      const [foldersSnap, sheetsSnap] = await Promise.all([tx.get(foldersRef), tx.get(sheetsRef)])
+      const foldersSnap = await tx.get(foldersRef)
       const binder = jobId ? await tx.get(db.doc(`sdsBinders/${jobId}`)) : null
       if (jobId) checkVersion(binder?.data()?.version ?? 0, data.version)
       const folders = foldersSnap.docs.map((d) => ({ ...d.data(), id: d.id }) as SdsFolder)
-      const sheets = sheetsSnap.docs.map((d) => ({ ...d.data(), id: d.id }) as SdsSheet)
+      const pinned = validateSelections(binder?.data()?.selections ?? [])
+      const sheets = jobId ? await selectedSheets(tx, pinned) : (await tx.get(sheetsRef)).docs.map(d => ({ ...d.data(), id: d.id }) as SdsSheet)
       const selections = jobId
-        ? validateSelections(binder?.data()?.selections ?? [])
+        ? pinned
         : sheets
             .filter((s) => !s.archived)
             .map((s) => ({ documentId: s.id, revisionId: s.revisionId }))

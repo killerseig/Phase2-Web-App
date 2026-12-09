@@ -26,6 +26,30 @@ beforeEach(() => { fake.load.mockReset(); fake.page.mockReset(); fake.load.mockI
 afterEach(() => { scopes.splice(0).forEach(scope => scope.stop()); vi.useRealTimers() })
 
 describe('bounded Library queries', () => {
+  it('loads only pinned sheets until the foreman opens the job selection editor', async () => {
+    const state = fixture('job-1')
+    fake.load.mockResolvedValueOnce({ ...library(), binderOnly: true })
+    await state.refresh()
+    expect(fake.page).not.toHaveBeenCalled()
+    fake.page.mockResolvedValueOnce(pageResult('next')).mockResolvedValueOnce(pageResult(''))
+    expect(await state.loadJobCatalog()).toBe(true)
+    expect(fake.page.mock.calls.map(([params]) => params?.after)).toEqual(['', 'next'])
+    expect(state.library.value.binderOnly).toBe(false)
+    expect(await state.loadJobCatalog()).toBe(true)
+    expect(fake.page).toHaveBeenCalledTimes(2)
+  })
+  it('discards a picker page when a different job is opened', async () => {
+    const state = fixture('job-1')
+    state.library.value.binderOnly = true
+    let finish!: (result: SdsPage) => void
+    fake.page.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const opening = state.loadJobCatalog()
+    state.jobId.value = 'job-2'
+    finish(pageResult('another-page'))
+    expect(await opening).toBe(false)
+    expect(state.library.value.binderOnly).toBe(true)
+    expect(fake.page).toHaveBeenCalledOnce()
+  })
   it('retains the newer search cursor when an older page completes last', async () => {
     const state = fixture()
     let finish!: (value: SdsPage) => void
@@ -99,7 +123,7 @@ describe('bounded Library queries', () => {
     state.search.value = 'safety'; state.showArchived.value = true
     fake.page.mockResolvedValue(pageResult('continuation'))
     await state.refresh()
-    expect(fake.load).toHaveBeenCalledWith('', true)
+    expect(fake.load).toHaveBeenCalledWith('', true, false)
     expect(fake.page).toHaveBeenCalledWith({ search: 'safety', showArchived: true })
     expect(state.nextPage.value).toBe('continuation')
     fake.page.mockResolvedValue(pageResult(''))
@@ -111,7 +135,7 @@ describe('bounded Library queries', () => {
   it('loads a job book without a company paging request', async () => {
     const state = fixture('job-1')
     await state.refresh()
-    expect(fake.load).toHaveBeenCalledWith('job-1', false)
+    expect(fake.load).toHaveBeenCalledWith('job-1', false, true)
     expect(fake.page).not.toHaveBeenCalled()
     expect(state.onLoaded).toHaveBeenCalledOnce()
     state.dispose()

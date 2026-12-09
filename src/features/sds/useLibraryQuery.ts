@@ -33,7 +33,7 @@ export function useLibraryQuery(options: {
     loadFailed.value = false
     error.value = ''
     try {
-      const loaded = await loadSds(scope.jobId, !scope.jobId)
+      const loaded = await loadSds(scope.jobId, !scope.jobId, !!scope.jobId)
       if (!current(request, scope)) return
       let after = ''
       if (!scope.jobId) {
@@ -61,6 +61,30 @@ export function useLibraryQuery(options: {
     } finally {
       if (current(request, scope)) loading.value = false
     }
+  }
+  // Folder selection acts on every descendant. Load the full picker only when a
+  // user opens it, in bounded responses, without replacing an active binder.
+  async function loadJobCatalog() {
+    const binder = library.value
+    if (!binder.binderOnly) return true
+    const request = generation
+    const jobId = options.jobId.value
+    const isCurrent = () => !disposed && generation === request && options.jobId.value === jobId && library.value === binder
+    const sheets: SdsLibrary['sheets'] = []
+    let after = ''
+    do {
+      if (!isCurrent()) return false
+      const page = await loadSdsPage({ jobId, after, showArchived: true, pageSize: 500 }).catch(error => {
+        if (isCurrent()) throw error
+        return undefined
+      })
+      if (!page || !isCurrent()) return false
+      sheets.push(...page.sheets)
+      after = page.after
+    } while (after)
+    binder.sheets = sheets
+    binder.binderOnly = false
+    return true
   }
   async function moreDocuments() {
     if (disposed || !nextPage.value || pageBusy.value) return
@@ -98,5 +122,5 @@ export function useLibraryQuery(options: {
     stopSearch()
     if (searchTimer) clearTimeout(searchTimer)
   }
-  return { refresh, moreDocuments, dispose }
+  return { refresh, moreDocuments, loadJobCatalog, dispose }
 }
