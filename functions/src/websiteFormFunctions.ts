@@ -1,3 +1,4 @@
+import { readWebsite } from './websiteStorage'
 import { createHash, randomUUID } from 'node:crypto'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { onDocumentCreated } from 'firebase-functions/v2/firestore'
@@ -47,7 +48,8 @@ export const submitWebsiteForm = onCall(
         ipRef,
         siteRef,
       )
-      const form = (published.data()?.site?.forms as WebsiteFormDefinition[] | undefined)?.find(
+      const site = published.get('site')
+      const form = (site ? (await readWebsite(site, transaction)).forms : undefined)?.find(
         (entry) => entry.id === data.formId,
       )
       const delivery = (routing.data()?.forms as WebsiteFormDefinition[] | undefined)?.find(

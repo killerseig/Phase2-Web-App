@@ -765,9 +765,11 @@ function parseScript(value: unknown) {
     return invalid(error instanceof Error ? error.message : 'Invalid JavaScript.')
   }
 }
+export const WEBSITE_MAX_BYTES = 2 * 1024 * 1024
+
 export function validateWebsite(value: unknown): WebsiteSite {
-  if (Buffer.byteLength(JSON.stringify(value) || '') > 500000)
-    invalid('The website draft exceeds 500 KB. Reduce its text or sections.')
+  if (Buffer.byteLength(JSON.stringify(value) || '') > WEBSITE_MAX_BYTES)
+    invalid('The website draft exceeds 2 MiB. Reduce its text or sections.')
   const data = object(value)
   const accent = text(data.accent, 7, 'Accent color')
   if (!/^#[0-9a-fA-F]{6}$/.test(accent)) invalid('Choose a six-digit hex color.')
@@ -1037,7 +1039,7 @@ export function publishedWebsite(site: WebsiteSite): WebsiteSite {
     }
   }
   if (usedLayout) result.sharedLayout = result.pages.pop()!
-  if (Buffer.byteLength(JSON.stringify(result)) > 900000)
+  if (Buffer.byteLength(JSON.stringify(result)) > WEBSITE_MAX_BYTES)
     invalid('The expanded website is too large to publish. Reduce repeated custom content.')
   return canonicalPublicSite(result)
 }

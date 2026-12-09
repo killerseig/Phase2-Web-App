@@ -28,7 +28,7 @@ export async function generatePublicPages(site: WebsiteSite, revision: number, r
   const pages: Record<string, string> = {}
   for (const page of site.pages) {
     const html = await render(site, page.slug, version)
-    if (!html || Buffer.byteLength(html) > 900000) throw new Error('Generated page exceeds its supported size.')
+    if (!html || Buffer.byteLength(html) > 4 * 1024 * 1024) throw new Error('Generated page exceeds its supported size.')
     pages[page.slug] = html
   }
   return { version, site, pages }

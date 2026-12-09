@@ -1,3 +1,4 @@
+import { readWebsite, storeWebsite, deleteDraftRevision } from './websiteStorage'
 import { randomUUID } from 'node:crypto'
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https'
 import sharp from 'sharp'
@@ -45,7 +46,7 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
       const [draftState, live] = await transaction.getAll(state, published)
       checkVersion(draftState.data()?.version || 0, data.version)
       return {
-        ...compareWebsites(live.data()?.site, candidate),
+        ...compareWebsites(live.get('site') ? await readWebsite(live.get('site'), transaction) : undefined, candidate),
         publishedAt: live.data()?.publishedAt || null,
       }
     })
@@ -53,13 +54,15 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
   if (data.action === 'getRevision') {
     if (typeof data.revisionId !== 'string' || !/^revision-\d{1,12}$/.test(data.revisionId))
       throw new HttpsError('invalid-argument', 'Choose a saved revision.')
-    const record = await revisions.doc(data.revisionId).get()
-    if (!record.exists)
-      throw new HttpsError(
-        'failed-precondition',
-        'That saved version has expired. Refresh the history.',
-      )
-    return { draft: record.data()!.draft }
+    return db.runTransaction(async transaction => {
+      const record = await transaction.get(revisions.doc(data.revisionId))
+      if (!record.exists)
+        throw new HttpsError(
+          'failed-precondition',
+          'That saved version has expired. Refresh the history.',
+        )
+      return { draft: await readWebsite(record.get('draft'), transaction) }
+    })
   }
   if (data.action === 'listRevisions') {
     const [records, events] = await Promise.all([
@@ -72,7 +75,7 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
         id: record.id,
         version: record.data().version,
         savedAt: record.data().savedAt,
-        name: record.data().draft?.name || 'Website draft',
+        name: record.data().name || record.data().draft?.name || 'Website draft',
         savedBy: record.data().savedBy || '',
         action: record.data().action || 'save',
       })),
@@ -170,14 +173,16 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
     return { id: data.id, base64: bytes.toString('base64') }
   }
   if (data.action === 'load') {
-    const snapshot = (await state.get()).data()
-    return {
-      version: snapshot?.version || 0,
-      draft: snapshot?.draft || initialWebsite(),
-      publishedAt: snapshot?.publishedAt || null,
-      hasPrevious: Boolean(snapshot?.previous),
-      savedAt: snapshot?.savedAt || null,
-    }
+    return db.runTransaction(async transaction => {
+      const snapshot = (await transaction.get(state)).data()
+      return {
+        version: snapshot?.version || 0,
+        draft: snapshot?.draft ? await readWebsite(snapshot.draft, transaction) : initialWebsite(),
+        publishedAt: snapshot?.publishedAt || null,
+        hasPrevious: Boolean(snapshot?.previous),
+        savedAt: snapshot?.savedAt || null,
+      }
+    })
   }
   if (!['save', 'publish', 'restore', 'unpublish', 'restoreRevision'].includes(data.action))
     throw new HttpsError('invalid-argument', 'Unknown website action.')
@@ -186,6 +191,7 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
     const snapshot = (await transaction.get(state)).data() || {}
     checkVersion(snapshot.version || 0, data.version)
     const version = (snapshot.version || 0) + 1
+    const savedDraft = snapshot.draft && data.action !== 'unpublish' ? await readWebsite(snapshot.draft, transaction) : undefined
     const now = Date.now()
     const savedBy = String(request.auth?.token?.name || request.auth?.token?.email || uid).slice(
       0,
@@ -194,7 +200,7 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
     // All callers finish their reads before recording activity and writing state.
     async function recordActivity(nextDraft?: WebsiteSite) {
       const oldEvents = await transaction.get(activity.orderBy('version', 'desc').limit(51))
-      const changes = nextDraft ? compareWebsites(snapshot.draft, nextDraft) : undefined
+      const changes = nextDraft ? compareWebsites(savedDraft, nextDraft) : undefined
       transaction.set(activity.doc(`event-${version}`), {
         version,
         savedAt: now,
@@ -210,27 +216,22 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
       })
       for (const entry of oldEvents.docs.slice(49)) transaction.delete(entry.ref)
     }
+    async function saveRevision(nextDraft: WebsiteSite) {
+      const old = await transaction.get(revisions.orderBy('version', 'desc').limit(12))
+      await recordActivity(nextDraft)
+      const ref = revisions.doc('revision-' + version)
+      const stored = storeWebsite(transaction, ref, nextDraft)
+      transaction.create(ref, { version, savedAt: now, savedBy, action: data.action, draft: stored, name: nextDraft.name })
+      for (const entry of old.docs.slice(9)) deleteDraftRevision(transaction, entry)
+      transaction.set(state, { draft: stored, version, savedAt: now, updatedBy: uid }, { mergeFields: ['draft', 'version', 'savedAt', 'updatedBy'] })
+    }
     if (data.action === 'restoreRevision') {
       if (typeof data.revisionId !== 'string' || !/^revision-\d{1,12}$/.test(data.revisionId))
         throw new HttpsError('invalid-argument', 'Choose a saved revision.')
       const record = await transaction.get(revisions.doc(data.revisionId))
       if (!record.exists) throw new HttpsError('not-found', 'That revision is no longer available.')
-      const restored = validateWebsite(record.data()!.draft)
-      const old = await transaction.get(revisions.orderBy('version', 'desc').limit(12))
-      await recordActivity(restored)
-      transaction.set(revisions.doc(`revision-${version}`), {
-        version,
-        savedAt: now,
-        savedBy,
-        action: data.action,
-        draft: restored,
-      })
-      for (const entry of old.docs.slice(9)) transaction.delete(entry.ref)
-      transaction.set(
-        state,
-        { draft: restored, version, savedAt: now, updatedBy: uid },
-        { merge: true },
-      )
+      const restored = validateWebsite(await readWebsite(record.get('draft'), transaction))
+      await saveRevision(restored)
       return { version, draft: restored, savedAt: now }
     }
     if (draft) {
@@ -244,67 +245,35 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
         )
       )
         throw new HttpsError('invalid-argument', 'One of the images is missing. Upload it again.')
-      const old = await transaction.get(revisions.orderBy('version', 'desc').limit(12))
-      await recordActivity(draft)
-      transaction.set(revisions.doc(`revision-${version}`), {
-        version,
-        savedAt: now,
-        draft,
-        savedBy,
-        action: data.action,
-      })
-      for (const entry of old.docs.slice(9)) transaction.delete(entry.ref)
-      transaction.set(state, { draft, version, savedAt: now, updatedBy: uid }, { merge: true })
+      await saveRevision(draft)
       return { version, savedAt: now }
     }
     if (data.action === 'restore') {
       if (!snapshot.previous)
         throw new HttpsError('failed-precondition', 'There is no previous published version.')
+      const previous = await readWebsite(snapshot.previous, transaction)
+      const restoredForms = [
+        ...(savedDraft?.forms || []).filter(form => !previous.forms?.some(prior => prior.id === form.id)),
+        ...(previous.forms || []).map(form => {
+          const delivery = savedDraft?.forms?.find(current => current.id === form.id)?.delivery
+          return delivery ? { ...form, delivery } : form
+        }),
+      ]
       const restored = validateWebsite({
-        ...snapshot.previous,
-        forms: [
-          ...(snapshot.draft?.forms || []).filter(
-            (form: { id: string }) =>
-              !snapshot.previous.forms?.some((previous: { id: string }) => previous.id === form.id),
-          ),
-          ...(snapshot.previous.forms || []).map((form: { id: string }) => ({
-            ...form,
-            ...(snapshot.draft?.forms?.find((current: { id: string }) => current.id === form.id)
-              ?.delivery
-              ? {
-                  delivery: snapshot.draft.forms.find(
-                    (current: { id: string }) => current.id === form.id,
-                  ).delivery,
-                }
-              : {}),
-          })),
-        ],
-        ...(snapshot.draft?.customWidgets ? { customWidgets: snapshot.draft.customWidgets } : {}),
-        ...(snapshot.draft?.savedSections ? { savedSections: snapshot.draft.savedSections } : {}),
-        ...(snapshot.draft?.theme?.presets
+        ...previous,
+        ...(restoredForms.length ? { forms: restoredForms } : {}),
+        ...(savedDraft?.customWidgets ? { customWidgets: savedDraft.customWidgets } : {}),
+        ...(savedDraft?.savedSections ? { savedSections: savedDraft.savedSections } : {}),
+        ...(savedDraft?.theme?.presets
           ? {
               theme: {
-                ...(snapshot.previous.theme || { enabled: false }),
-                presets: snapshot.draft.theme.presets,
+                ...(previous.theme || { enabled: false }),
+                presets: savedDraft.theme.presets,
               },
             }
           : {}),
       })
-      const old = await transaction.get(revisions.orderBy('version', 'desc').limit(12))
-      await recordActivity(restored)
-      transaction.set(revisions.doc(`revision-${version}`), {
-        version,
-        savedAt: now,
-        draft: restored,
-        savedBy,
-        action: data.action,
-      })
-      for (const entry of old.docs.slice(9)) transaction.delete(entry.ref)
-      transaction.set(
-        state,
-        { draft: restored, version, savedAt: now, updatedBy: uid },
-        { merge: true },
-      )
+      await saveRevision(restored)
       return { version, draft: restored, savedAt: now }
     }
     const current = (await transaction.get(published)).data()
@@ -320,7 +289,7 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
           updatedBy: uid,
           ...(current?.site ? { previous: current.site } : {}),
         },
-        { merge: true },
+        { mergeFields: ['version', 'publishedAt', 'updatedBy', ...(current?.site ? ['previous'] : [])] },
       )
       return {
         version,
@@ -328,21 +297,29 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
         hasPrevious: Boolean(current?.site || snapshot.previous),
       }
     }
-    if (!snapshot.draft)
+    if (!savedDraft)
       throw new HttpsError('failed-precondition', 'Save a draft before publishing.')
-    const site = publishedWebsite(validateWebsite(snapshot.draft))
+    const site = publishedWebsite(validateWebsite(savedDraft))
     // Generate only the already-sanitized public representation. Never run author scripts.
     const generated = await generatePublicPages(site, version)
     await recordActivity()
     const publicRecord = publicSnapshots.doc(generated.version)
-    transaction.create(publicRecord, { site, version: generated.version, generatedAt: now, htmlSchema: 1, rendererId: publicRendererId() })
-    for (const [slug, body] of Object.entries(generated.pages)) transaction.create(publicRecord.collection('pages').doc(slug), { body })
-    transaction.set(published, { site, version: generated.version, publishedAt: now, assetIds: websiteAssetIds(site) })
+    const storedSite = storeWebsite(transaction, publicRecord, site)
+    transaction.create(publicRecord, { site: storedSite, version: generated.version, generatedAt: now, htmlSchema: 1, rendererId: publicRendererId() })
+    let cacheBudget = 3 * 1024 * 1024
+    for (const [slug, body] of Object.entries(generated.pages)) {
+      const size = Buffer.byteLength(body)
+      // The reader renders uncached pages from the same immutable publication.
+      if (size > 900000 || size > cacheBudget) continue
+      transaction.create(publicRecord.collection('pages').doc(slug), { body })
+      cacheBudget -= size
+    }
+    transaction.set(published, { site: storedSite, version: generated.version, publishedAt: now, assetIds: websiteAssetIds(site) })
     transaction.set(db.doc('websitePrivate/publicForms'), {
       publishedAt: now,
-      forms: (snapshot.draft.forms || []).filter((form: { id: string }) =>
+      forms: (savedDraft.forms || []).filter((form: { id: string }) =>
         site.forms?.some((publicForm) => publicForm.id === form.id),
-      ),
+      ).map(({ id, delivery }) => ({ id, ...(delivery ? { delivery } : {}) })),
     })
     transaction.set(
       state,
@@ -352,7 +329,7 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
         updatedBy: uid,
         ...(current?.site ? { previous: current.site } : {}),
       },
-      { merge: true },
+      { mergeFields: ['version', 'publishedAt', 'updatedBy', ...(current?.site ? ['previous'] : [])] },
     )
     return { version, publishedAt: now, hasPrevious: Boolean(current?.site || snapshot.previous) }
   })
@@ -363,7 +340,7 @@ const publishedWebsiteHtml = onRequest({ cors: true }, async (request, response)
   response.set('Cache-Control', 'no-cache').set('X-Content-Type-Options', 'nosniff').set('Vary', 'Accept')
   if (!['GET', 'HEAD', 'POST'].includes(request.method)) { response.status(405).send('Method not allowed.'); return }
   try {
-    const snapshot = (await published.get()).data(), site = snapshot?.site ? canonicalPublicSite(snapshot.site as WebsiteSite) : null
+    const snapshot = (await published.get()).data(), site = snapshot?.site ? canonicalPublicSite(await readWebsite(snapshot.site)) : null
     if (site) assertPublic(site)
     const version = site ? snapshot?.version || publicVersion(site, Number(snapshot?.publishedAt || 0)) : null
     const requestedVersion = request.query.v
@@ -389,7 +366,7 @@ const publishedWebsiteHtml = onRequest({ cors: true }, async (request, response)
 })
 const publishedWebsiteCallable = onCall(async () => {
   const snapshot = (await published.get()).data()
-  const site = snapshot?.site ? canonicalPublicSite(snapshot.site as WebsiteSite) : null
+  const site = snapshot?.site ? canonicalPublicSite(await readWebsite(snapshot.site)) : null
   if (site) assertPublic(site)
   return { site: site ? legacyPublicSite(site) : null, version: site ? snapshot?.version || publicVersion(site, Number(snapshot?.publishedAt || 0)) : null }
 })

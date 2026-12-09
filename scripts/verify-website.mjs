@@ -1354,6 +1354,50 @@ try {
   assert.notEqual((await publicSite()).version, originalVersion)
   assert.equal((await fetch(htmlUrl + '/removed', { headers: { Accept: 'text/html' } })).status, 200)
 
+  // Reproduce a multi-page builder draft larger than a single Firestore document.
+  const large = structuredClone(minimal)
+  large.name = 'Capacity review'
+  const pageNames = ['home', 'about', 'services', 'projects', 'safety', 'careers', 'contact']
+  large.pages = pageNames.map(slug => ({
+    ...minimal.pages[0], slug, id: slug, title: slug,
+    sections: Array.from({ length: 24 }, (_, i) => ({
+      ...minimal.pages[0].sections[0], id: slug + '-' + i,
+      text: (slug + ' verified ').padEnd(7600, 'X'),
+    })),
+  }))
+  assert.ok(Buffer.byteLength(JSON.stringify(large)) > 1024 * 1024)
+  const beforeLarge = await call(admin, 'load')
+  const normalized = validateWebsite(large)
+  let extraBytes = 2 * 1024 * 1024 - Buffer.byteLength(JSON.stringify(normalized))
+  for (const page of normalized.pages) for (const section of page.sections) {
+    const count = Math.min(extraBytes, section.text.length - 32)
+    section.text = section.text.slice(0, section.text.length - count) + '\u00e9'.repeat(count)
+    extraBytes -= count
+  }
+  assert.equal(Buffer.byteLength(JSON.stringify(normalized)), 2 * 1024 * 1024)
+  const savedLarge = await call(admin, 'save', { version: beforeLarge.version, site: normalized })
+  assert.deepEqual((await call(admin, 'load')).draft, normalized)
+  const largeRevision = 'revision-' + savedLarge.version
+  assert.deepEqual((await call(admin, 'getRevision', { revisionId: largeRevision })).draft, normalized)
+  assert.equal((await call(admin, 'listRevisions')).revisions[0].name, large.name)
+  assert.ok((await call(admin, 'comparePublished', { version: savedLarge.version, site: large })).total)
+  await reject(() => call(admin, 'save', { version: beforeLarge.version, site: minimal }), /aborted/)
+  await reject(() => call(admin, 'save', { version: savedLarge.version, site: { ...normalized, name: normalized.name + 'x' } }), /invalid-argument/)
+  const liveLarge = await call(admin, 'publish', { version: savedLarge.version })
+  assert.equal((await publicSite()).site.pages.length, 7)
+  assert.equal((await legacyPublicSiteRead()).site.name, large.name)
+  assert.ok((await (await fetch(htmlUrl + '/contact', { headers: { Accept: 'text/html' } })).text()).includes('contact verified'))
+  const savedSmall = await call(admin, 'save', { version: liveLarge.version, site: minimal })
+  const newLive = await call(admin, 'publish', { version: savedSmall.version })
+  const rolledBack = await call(admin, 'restore', { version: newLive.version })
+  assert.deepEqual(rolledBack.draft.pages, normalized.pages)
+  const fromRevision = await call(admin, 'restoreRevision', { version: rolledBack.version, revisionId: largeRevision })
+  assert.deepEqual(fromRevision.draft, normalized)
+  let version = fromRevision.version
+  for (let i = 0; i < 10; i++) ({ version } = await call(admin, 'save', { version, site: minimal }))
+  const oldParts = db.doc('websitePrivate/state/revisions/' + largeRevision).collection('contentParts')
+  assert.ok((await oldParts.get()).empty)
+  console.log('Seven-page draft saved, reopened, published, restored, and pruned:', Buffer.byteLength(JSON.stringify(normalized)), 'bytes')
   console.log(
     `Website verification passed: ${checks} rejection checks, private drafts/images, validated publication, version conflicts, restoration, and unpublishing.`,
   )
