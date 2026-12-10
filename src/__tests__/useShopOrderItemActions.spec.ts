@@ -154,6 +154,7 @@ describe('useShopOrderItemActions', () => {
         }),
       ],
       'Top Level / Adhesive / PL 375 - Case of 12 added to the current order.',
+      expect.any(Array),
     )
   })
 
@@ -174,6 +175,7 @@ describe('useShopOrderItemActions', () => {
         }),
       ],
       'Adhesive / PL 375 - Case of 12 added to the current order.',
+      expect.any(Array),
     )
   })
 
@@ -210,6 +212,7 @@ describe('useShopOrderItemActions', () => {
         }),
       ],
       'Custom item added to the current order.',
+      expect.any(Array),
     )
     expect(resetCustomItemForm).toHaveBeenCalledTimes(1)
     expect(customItemForm).toEqual(createEmptyCustomItemFormState())

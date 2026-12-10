@@ -3,6 +3,7 @@ import TimecardButton from '@/components/timecards/TimecardButton.vue'
 import TimecardToolbarPanel from '@/components/timecards/TimecardToolbarPanel.vue'
 
 defineProps<{
+  exportBlocked?: boolean
   canUseTimecardExport: boolean
   actionLoading: boolean
   showCreateTray: boolean
@@ -35,10 +36,10 @@ const emit = defineEmits<{
         <TimecardButton @click="emit('setAllCardsCompact', true)">
           Compact All
         </TimecardButton>
-        <TimecardButton variant="primary" @click="emit('exportPdf')">
+        <TimecardButton variant="primary" :disabled="exportBlocked" @click="emit('exportPdf')">
           Export PDF
         </TimecardButton>
-        <TimecardButton variant="primary" @click="emit('exportCsv')">
+        <TimecardButton variant="primary" :disabled="exportBlocked" @click="emit('exportCsv')">
           Export CSV
         </TimecardButton>
         <TimecardButton

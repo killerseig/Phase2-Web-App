@@ -104,8 +104,32 @@ function sortShopOrderItems<T extends { description: string; id?: string; source
   })
 }
 
-function sanitizeItems(items: any[]) {
-  return sortShopOrderItems(items.map((item) => sanitizeItem(item)).filter((item) => item.description.length > 0))
+// Apply only this editor's item changes. Other items may have changed on another device.
+function mergeOrderItems(stored: unknown[], before: unknown[], after: unknown[]) {
+  function byId(items: unknown[]) {
+    const rows = items.map((value, index) => {
+      const item = value && typeof value === 'object' ? value as Record<string, unknown> : {}
+      return sanitizeItem({ ...item, id: text(item.id) || `legacy-row-${index}` })
+    }).filter(item => item.description)
+    const indexed = new Map(rows.map(row => [row.id, row]))
+    if (indexed.size !== rows.length) throw new HttpsError('failed-precondition', 'This order contains duplicate item IDs and needs review.')
+    return indexed
+  }
+  const current = byId(stored)
+  const base = byId(before)
+  const next = byId(after)
+  for (const id of new Set([...base.keys(), ...next.keys()])) {
+    const original = JSON.stringify(base.get(id))
+    const desired = JSON.stringify(next.get(id))
+    if (original === desired) continue
+    const saved = JSON.stringify(current.get(id))
+    if (desired === saved) continue
+    if (original !== saved) throw new HttpsError('failed-precondition', 'Someone else changed this order item. Reopen the order and reapply your change.')
+    const item = next.get(id)
+    if (item) current.set(id, item)
+    else current.delete(id)
+  }
+  return sortShopOrderItems([...current.values()])
 }
 
 async function getAuthorizedUser(uid: string): Promise<CurrentFunctionUser> {
@@ -294,7 +318,7 @@ export const updateShopOrderRecordCallable = onCall(async (request) => {
   const orderId = text(request.data?.orderId)
   if (!orderId) throw new HttpsError('invalid-argument', 'orderId is required')
 
-  const { orderRef, order, jobId } = await getShopOrderDoc(orderId)
+  const { orderRef, jobId } = await getShopOrderDoc(orderId)
   const user = await getAuthorizedUser(request.auth.uid)
   const jobDetails = await getJobDetails(jobId)
   const writeAction: FieldWorkflowWriteAction = (
@@ -302,40 +326,48 @@ export const updateShopOrderRecordCallable = onCall(async (request) => {
   ) ? 'submit' : 'edit-draft'
   assertCanWriteJob(user, jobId, jobDetails, writeAction)
 
-  if (toStatus(order.status) === 'submitted' && user.role !== 'admin') {
-    throw new HttpsError('failed-precondition', 'Submitted shop orders cannot be changed by field users.')
-  }
-
-  const payload: Record<string, unknown> = {
-    updatedAt: FieldValue.serverTimestamp(),
-    updatedByUserId: request.auth.uid,
-  }
-
-  if ('deliveryDate' in request.data) {
-    payload.deliveryDate = textOrNull(request.data?.deliveryDate)
-  }
-
-  if ('comments' in request.data) {
-    payload.comments = text(request.data?.comments)
-  }
-
-  if ('items' in request.data && Array.isArray(request.data?.items)) {
-    payload.items = sanitizeItems(request.data.items)
-  }
-
-  if ('status' in request.data && request.data?.status) {
-    const status = toStatus(request.data.status)
-    payload.status = status
-
-    if (status === 'submitted') {
-      payload.submittedAt = FieldValue.serverTimestamp()
-      payload.submittedByUserId = request.auth.uid
-      payload.submittedByName = user.displayName
+  return db.runTransaction(async tx => {
+    const snapshot = await tx.get(orderRef)
+    if (!snapshot.exists) throw new HttpsError('not-found', 'Shop order not found.')
+    const order = snapshot.data()!
+    if (toStatus(order.status) === 'submitted' && user.role !== 'admin') {
+      throw new HttpsError('failed-precondition', 'Submitted shop orders cannot be changed by field users.')
     }
-  }
 
-  await orderRef.update(payload)
-  return { success: true }
+    const payload: Record<string, unknown> = {
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedByUserId: user.uid,
+    }
+
+    if ('deliveryDate' in request.data) {
+      payload.deliveryDate = textOrNull(request.data?.deliveryDate)
+    }
+
+    if ('comments' in request.data) {
+      payload.comments = text(request.data?.comments)
+    }
+
+    if ('items' in request.data) {
+      if (!Array.isArray(request.data.items) || !Array.isArray(request.data.baseItems)) {
+        throw new HttpsError('failed-precondition', 'Refresh this tab before editing order items.')
+      }
+      payload.items = mergeOrderItems(order.items || [], request.data.baseItems, request.data.items)
+    }
+
+    if ('status' in request.data && request.data?.status) {
+      const status = toStatus(request.data.status)
+      payload.status = status
+
+      if (status === 'submitted') {
+        payload.submittedAt = FieldValue.serverTimestamp()
+        payload.submittedByUserId = user.uid
+        payload.submittedByName = user.displayName
+      }
+    }
+
+    tx.update(orderRef, payload)
+    return { success: true }
+  })
 })
 
 export const deleteShopOrderRecordCallable = onCall(async (request) => {

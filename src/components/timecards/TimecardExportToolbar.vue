@@ -37,6 +37,7 @@ defineProps<{
   availableForemanOptions: { label: string; value: string }[]
   weekStatusOptions: { label: string; value: WeekStatusFilter }[]
   sortMode: SortMode
+  exportBlocked?: boolean
   canUseTimecardExport: boolean
   canReopenSubmittedWeeks: boolean
   actionLoading: boolean
@@ -100,6 +101,7 @@ const emit = defineEmits<{
     />
 
     <TimecardExportActionsPanel
+      :export-blocked="exportBlocked"
       :can-use-timecard-export="canUseTimecardExport"
       :action-loading="actionLoading"
       :show-create-tray="showCreateTray"

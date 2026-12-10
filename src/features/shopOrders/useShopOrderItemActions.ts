@@ -27,6 +27,7 @@ interface UseShopOrderItemActionsOptions {
     orderId: string,
     items: ShopOrderItemRecord[],
     successMessage: string,
+    baseItems?: ShopOrderItemRecord[],
   ) => Promise<boolean>
   removeItemTargetId: ReadonlyRef<string | null>
   resetCustomItemForm: () => void
@@ -52,7 +53,7 @@ export function useShopOrderItemActions({
 
     const nextQuantity = readShopOrderQuantity(quantity)
     const itemDescription = getShopOrderCatalogItemDescription(item, categoriesById.value)
-    const nextItems = targetOrder.items
+    const nextItems = targetOrder.items.map(row => ({ ...row }))
     const existingItem = nextItems.find(
       (entry) => entry.sourceType === 'catalog' && entry.catalogItemId === item.id,
     )
@@ -77,6 +78,7 @@ export function useShopOrderItemActions({
       targetOrder.orderId,
       nextItems,
       `${itemDescription} added to the current order.`,
+      targetOrder.items,
     )
   }
 
@@ -89,7 +91,7 @@ export function useShopOrderItemActions({
     const targetOrder = await ensureDraftOrderTarget()
     if (!targetOrder) return
 
-    const nextItems = targetOrder.items
+    const nextItems = targetOrder.items.map(row => ({ ...row }))
     nextItems.push({
       id: makeLocalShopOrderItemId(),
       sourceType: 'custom',
@@ -106,6 +108,7 @@ export function useShopOrderItemActions({
       targetOrder.orderId,
       nextItems,
       'Custom item added to the current order.',
+      targetOrder.items,
     )
     if (saved) {
       resetCustomItemForm()

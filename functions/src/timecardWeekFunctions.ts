@@ -817,27 +817,45 @@ export const createTimecardCardRecord = onCall(async (request) => {
   if (!weekStartDate) throw new HttpsError('invalid-argument', 'weekStartDate is required')
   if (!card || typeof card !== 'object') throw new HttpsError('invalid-argument', 'card is required')
 
-  const { weekRef, week, jobId } = await getWeekDoc(weekId)
+  const requestId = text(request.data?.creationRequestId)
+  if (!/^[a-zA-Z0-9-]{1,128}$/.test(requestId)) {
+    throw new HttpsError('failed-precondition', 'Refresh this tab before adding a timecard.')
+  }
+  const { weekRef, jobId } = await getWeekDoc(weekId)
   const user = await getAuthorizedUser(request.auth.uid)
   await assertCanAccessWeek(user, jobId)
-
-  if (text(week.status) === 'submitted' && !(user.role === 'admin' || user.role === 'payroll')) {
-    throw new HttpsError('failed-precondition', SUBMITTED_WEEK_LOCKED_MESSAGE)
-  }
-
-  const createdRef = db.collection('timecardWeeks').doc(weekId).collection('cards').doc()
-  await createdRef.set({
-    ...sanitizeCardPayload(card, weekStartDate),
-    createdAt: FieldValue.serverTimestamp(),
+  const id = createHash('sha256').update(JSON.stringify([weekId, user.uid, requestId])).digest('hex')
+  const created = weekRef.collection('cards').doc(id)
+  return db.runTransaction(async tx => {
+    const [week, existing] = await Promise.all([tx.get(weekRef), tx.get(created)])
+    if (!week.exists) throw new HttpsError('not-found', 'Timecard week not found.')
+    if (existing.exists) return { id }
+    if (week.get('status') === 'submitted' && user.role !== 'admin' && user.role !== 'payroll') {
+      throw new HttpsError('failed-precondition', SUBMITTED_WEEK_LOCKED_MESSAGE)
+    }
+    const fields = sanitizeCardPayload(card, text(week.get('weekStartDate')) || weekStartDate)
+    if (fields.sourceType === 'employee' && fields.employeeId) {
+      if (fields.employeeId.includes('/')) throw new HttpsError('invalid-argument', 'Invalid employee ID.')
+      const roster = await tx.get(db.collection('employees').doc(fields.employeeId))
+      if (roster.exists) {
+        for (const key of ['employeeNumber', 'firstName', 'lastName', 'occupation'] as const) {
+          if (typeof roster.get(key) === 'string') fields[key] = text(roster.get(key))
+        }
+        fields.fullName = [fields.firstName, fields.lastName].filter(Boolean).join(' ')
+        if (typeof roster.get('isContractor') === 'boolean') fields.isContractor = roster.get('isContractor')
+      }
+    }
+    tx.create(created, {
+      ...fields,
+      createdAt: FieldValue.serverTimestamp(),
+    })
+    tx.update(weekRef, {
+      employeeCardCount: FieldValue.increment(1),
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedByUserId: user.uid,
+    })
+    return { id }
   })
-
-  await weekRef.update({
-    employeeCardCount: FieldValue.increment(1),
-    updatedAt: FieldValue.serverTimestamp(),
-    updatedByUserId: request.auth.uid,
-  })
-
-  return { id: createdRef.id }
 })
 
 export const updateTimecardCardRecord = onCall(async (request) => {

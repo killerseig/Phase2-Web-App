@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import BuilderConfirmDialog from '@/components/builder/BuilderConfirmDialog.vue'
 import { useTimecardPendingNavigation } from '@/features/timecards/useTimecardPendingNavigation'
 import { useRouter } from 'vue-router'
@@ -80,8 +80,10 @@ const {
   users,
   weeks,
   weeksLoading,
+  weeksError,
 } = useTimecardExportSubscriptions({
   getCanUseTimecardExport: () => auth.canUseTimecardExport,
+  getWeekBounds: (): { startDate: string; endDate: string } => activeWeekFilterBounds.value,
   setPageError,
 })
 const sortMode = ref<WorkbookSortMode>('number')
@@ -99,6 +101,8 @@ const { activeWeekFilterBounds, filteredWeeks, filters, updateToolbarFilter } =
     currentWeekEndDate,
     weeks,
   })
+
+watch(() => [activeWeekFilterBounds.value.startDate, activeWeekFilterBounds.value.endDate].join('|'), subscribeWeeksForArchive)
 
 const {
   closeCreateTray,
@@ -178,6 +182,7 @@ const {
   cardsByWeekId,
   cardsLoading,
   deleteWeekCache,
+  allWeeksReady, failedWeeks, retryFailedWeeks,
   getNextSortIndexForWeek,
   redecorateLoadedCards,
   setCardsChangedHandler,
@@ -335,9 +340,15 @@ const {
   timecardExportConfirmAction,
 })
 
+const exportReady = computed(() => !weeksLoading.value && !weeksError.value && allWeeksReady.value)
+function retryArchive() {
+  if (weeksError.value) subscribeWeeksForArchive()
+  retryFailedWeeks()
+}
 const { handleCsvExport, handlePdfExport } = useTimecardExportDownloadActions({
   buildCsvExportFilename,
   buildPdfExportSubtitle,
+  isExportReady: () => exportReady.value,
   flushPendingSaves,
   orderedCards,
   resetPageAndSaveMessages,
@@ -402,6 +413,7 @@ const { prepareNavigation } = useTimecardPendingNavigation({
         :available-foreman-options="availableForemanOptions"
         :week-status-options="weekStatusOptions"
         :sort-mode="sortMode"
+        :export-blocked="!exportReady"
         :can-use-timecard-export="auth.canUseTimecardExport"
         :can-reopen-submitted-weeks="canReopenSubmittedWeeks"
         :action-loading="actionLoading"
@@ -424,6 +436,7 @@ const { prepareNavigation } = useTimecardPendingNavigation({
       />
 
       <TimecardPageMessages :error="pageError" :info="pageInfo" />
+      <button v-if="weeksError || failedWeeks.size" type="button" @click="retryArchive">Retry loading payroll weeks</button>
 
       <TimecardExportCreateTray
         v-if="auth.canUseTimecardExport && showCreateTray"

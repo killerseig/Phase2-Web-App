@@ -50,7 +50,7 @@ export function useJobTimecardCreateActions({
   }
 
   async function handleAddEmployee(employee: EmployeeRecord) {
-    if (!selectedWeek.value || !canEditWeek.value) return
+    if (actionLoading.value || !selectedWeek.value || !canEditWeek.value) return
 
     actionLoading.value = true
     resetPageAndSaveMessages()
@@ -78,7 +78,7 @@ export function useJobTimecardCreateActions({
   }
 
   async function handleAddCustomCard() {
-    if (!selectedWeek.value || !canEditWeek.value) return
+    if (actionLoading.value || !selectedWeek.value || !canEditWeek.value) return
 
     resetPageAndSaveMessages()
     const validationMessage = validateCustomCardForm()

@@ -1,24 +1,27 @@
 import { useSubscribedRecords } from '@/composables/useSubscribedRecords'
 import { subscribeEmployees } from '@/services/employees'
-import { subscribeAllTimecardWeeks } from '@/services/timecards'
+import { subscribeArchiveWeeks } from '@/services/timecards'
 import { subscribeUsers } from '@/services/users'
 import type { EmployeeRecord, TimecardWeekRecord, UserProfile } from '@/types/domain'
 
 interface UseTimecardExportSubscriptionsOptions {
+  getWeekBounds: () => { startDate: string; endDate: string }
   getCanUseTimecardExport: () => boolean
   setPageError: (error: unknown, fallbackMessage: string) => void
 }
 
 export function useTimecardExportSubscriptions({
+  getWeekBounds,
   getCanUseTimecardExport,
   setPageError,
 }: UseTimecardExportSubscriptionsOptions) {
   const {
     loading: weeksLoading,
+    error: weeksError,
     records: weeks,
     start: startWeeksRecordsSubscription,
     stop: stopWeeksRecordsSubscription,
-  } = useSubscribedRecords<TimecardWeekRecord>(subscribeAllTimecardWeeks, {
+  } = useSubscribedRecords<TimecardWeekRecord>((update, error) => subscribeArchiveWeeks(getWeekBounds(), update, error), {
     errorMessage: 'Failed to load saved timecard weeks.',
     onError: (error) => {
       setPageError(error, 'Failed to load saved timecard weeks.')
@@ -87,5 +90,6 @@ export function useTimecardExportSubscriptions({
     users,
     weeks,
     weeksLoading,
+    weeksError,
   }
 }

@@ -7,15 +7,11 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
-  updateDoc,
-  writeBatch,
-  where,
   type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore'
 import { requireFirebaseServices } from '@/firebase'
-import { getTodayIsoDate, getWeekStartFromSaturday, snapToSaturday } from '@/features/timecards/workbook'
-import { normalizeTimecardCardData, sanitizeTimecardCardPayload } from '@/services/timecards'
+import { httpsCallable } from 'firebase/functions'
 import {
   createE2EEmployee,
   deleteE2EEmployee,
@@ -60,75 +56,6 @@ function sortEmployees(employees: EmployeeRecord[]): EmployeeRecord[] {
 
     return left.employeeNumber.localeCompare(right.employeeNumber)
   })
-}
-
-async function syncCurrentWeekDraftEmployeeCards(employeeId: string, input: EmployeeInput) {
-  const { db } = requireFirebaseServices()
-  const currentWeekEndDate = snapToSaturday(getTodayIsoDate())
-  const trimmedFirstName = input.firstName.trim()
-  const trimmedLastName = input.lastName.trim()
-  const trimmedEmployeeNumber = input.employeeNumber.trim()
-  const trimmedOccupation = input.occupation.trim()
-
-  const weeksSnapshot = await getDocs(
-    query(collection(db, 'timecardWeeks'), where('weekEndDate', '==', currentWeekEndDate)),
-  )
-
-  for (const weekEntry of weeksSnapshot.docs) {
-    const weekData = weekEntry.data()
-    if (weekData.status === 'submitted') continue
-
-    const weekStartDate = typeof weekData.weekStartDate === 'string' && weekData.weekStartDate.trim().length
-      ? weekData.weekStartDate
-      : getWeekStartFromSaturday(currentWeekEndDate)
-
-    const cardsSnapshot = await getDocs(
-      query(
-        collection(db, 'timecardWeeks', weekEntry.id, 'cards'),
-        where('employeeId', '==', employeeId),
-      ),
-    )
-
-    if (!cardsSnapshot.docs.length) continue
-
-    const batch = writeBatch(db)
-    let hasCardUpdates = false
-
-    for (const cardEntry of cardsSnapshot.docs) {
-      const card = normalizeTimecardCardData(cardEntry.id, cardEntry.data(), weekStartDate)
-      if (card.sourceType === 'custom') continue
-
-      const hasChanges = (
-        card.firstName !== trimmedFirstName
-        || card.lastName !== trimmedLastName
-        || card.employeeNumber !== trimmedEmployeeNumber
-        || card.occupation !== trimmedOccupation
-        || card.isContractor !== input.isContractor
-      )
-
-      if (!hasChanges) continue
-
-      card.firstName = trimmedFirstName
-      card.lastName = trimmedLastName
-      card.employeeNumber = trimmedEmployeeNumber
-      card.occupation = trimmedOccupation
-      card.isContractor = input.isContractor
-
-      batch.update(
-        doc(db, 'timecardWeeks', weekEntry.id, 'cards', card.id),
-        sanitizeTimecardCardPayload(card, weekStartDate),
-      )
-      hasCardUpdates = true
-    }
-
-    if (!hasCardUpdates) continue
-
-    batch.update(doc(db, 'timecardWeeks', weekEntry.id), {
-      updatedAt: serverTimestamp(),
-    })
-
-    await batch.commit()
-  }
 }
 
 async function listEmployees(): Promise<EmployeeRecord[]> {
@@ -203,20 +130,9 @@ export async function updateEmployeeRecord(employeeId: string, input: EmployeeIn
   }
 
   try {
-    const { db } = requireFirebaseServices()
-    await assertUniqueEmployeeNumber(input.employeeNumber, employeeId)
-
-    await updateDoc(doc(db, 'employees', employeeId), {
-      employeeNumber: input.employeeNumber.trim(),
-      firstName: input.firstName.trim(),
-      lastName: input.lastName.trim(),
-      occupation: input.occupation.trim(),
-      active: input.active,
-      isContractor: input.isContractor,
-      updatedAt: serverTimestamp(),
-    })
-
-    await syncCurrentWeekDraftEmployeeCards(employeeId, input)
+    const { functions } = requireFirebaseServices()
+    const save = httpsCallable(functions, 'updateEmployeeRosterRecord')
+    await save({ employeeId, ...input })
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to update employee.'))
   }

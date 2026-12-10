@@ -109,7 +109,7 @@ export function useTimecardExportCreateActions({
   }
 
   async function handleAddEmployee(employee: EmployeeRecord) {
-    if (!canEditWeek.value) return
+    if (actionLoading.value || !canEditWeek.value) return
     const linkedJobNumber = resolveCreateCardJobNumber()
     if (!createCardJobId.value || !linkedJobNumber) {
       setPageErrorMessage(!createCardJobId.value ? 'Select the linked job.' : 'Select a linked job with a job number.')
@@ -146,7 +146,7 @@ export function useTimecardExportCreateActions({
   }
 
   async function handleAddCustomCard() {
-    if (!canEditWeek.value) return
+    if (actionLoading.value || !canEditWeek.value) return
 
     resetPageAndSaveMessages()
     const validationMessage = validateCustomCardForm()

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSubscribedRecords } from '@/composables/useSubscribedRecords'
 import { useTimecardExportSubscriptions } from '@/features/timecards/useTimecardExportSubscriptions'
 import { subscribeEmployees } from '@/services/employees'
-import { subscribeAllTimecardWeeks } from '@/services/timecards'
+import { subscribeArchiveWeeks } from '@/services/timecards'
 import { subscribeUsers } from '@/services/users'
 import type { EmployeeRecord, TimecardWeekRecord, UserProfile } from '@/types/domain'
 
@@ -17,7 +17,7 @@ vi.mock('@/services/employees', () => ({
 }))
 
 vi.mock('@/services/timecards', () => ({
-  subscribeAllTimecardWeeks: vi.fn(),
+  subscribeArchiveWeeks: vi.fn(),
 }))
 
 vi.mock('@/services/users', () => ({
@@ -128,6 +128,7 @@ function mountSubscriptions(options: {
   }) as typeof useSubscribedRecords)
 
   const state = useTimecardExportSubscriptions({
+    getWeekBounds: () => ({ startDate: "2026-06-20", endDate: "2026-06-20" }),
     getCanUseTimecardExport: () => canUseTimecardExport.value,
     setPageError,
   })
@@ -157,7 +158,9 @@ describe('useTimecardExportSubscriptions', () => {
     } = mountSubscriptions()
 
     expect(useSubscribedRecordsMock).toHaveBeenCalledTimes(3)
-    expect(weeksSubscription.subscriber).toBe(subscribeAllTimecardWeeks)
+    const update = vi.fn()
+    ;(weeksSubscription.subscriber as (fn: typeof update) => void)(update)
+    expect(subscribeArchiveWeeks).toHaveBeenCalledWith({ startDate: '2026-06-20', endDate: '2026-06-20' }, update, undefined)
     expect(employeesSubscription.subscriber).toBe(subscribeEmployees)
     expect(usersSubscription.subscriber).toBe(subscribeUsers)
     expect(weeksSubscription.options?.errorMessage).toBe('Failed to load saved timecard weeks.')

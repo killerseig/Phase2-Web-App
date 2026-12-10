@@ -93,6 +93,7 @@ export function useShopOrderPersistence({
     orderId: string,
     nextItems: ShopOrderItemRecord[],
     successMessage: string,
+    originalItems?: ShopOrderItemRecord[],
   ) {
     const isCurrent = captureContext()
     if (!isCurrent()) return false
@@ -107,6 +108,11 @@ export function useShopOrderPersistence({
 
     const sortedItems = getSortedShopOrderItems(nextItems).map(item => ({ ...item }))
     const previousOrder = selectedOrder.value?.id === orderId ? selectedOrder.value : null
+    if (!previousOrder && !originalItems) {
+      itemActionLoading.value = activeMutationCount > 0
+      return false
+    }
+    const baseItems = originalItems ?? cloneSortedShopOrderItems(previousOrder)
     const persistRevision = ++itemPersistRevision
 
     if (previousOrder) {
@@ -118,12 +124,11 @@ export function useShopOrderPersistence({
 
     const endMutation = beginMutation()
     const actor = getActor()
-
     const persistOperation = itemPersistQueue
       .catch(() => undefined)
       .then(() => {
         if (!isCurrent()) throw new Error('The shop order context changed before saving.')
-        return updateShopOrderRecord(orderId, { items: sortedItems }, actor)
+        return updateShopOrderRecord(orderId, { items: sortedItems, baseItems }, actor)
       })
     itemPersistQueue = persistOperation
 
@@ -135,7 +140,8 @@ export function useShopOrderPersistence({
       }
       return isCurrent()
     } catch (error) {
-      if (isCurrent() && previousOrder && persistRevision === itemPersistRevision && selectedOrder.value?.id === orderId) {
+      if (isCurrent() && previousOrder && persistRevision === itemPersistRevision && selectedOrder.value?.id === orderId
+          && JSON.stringify(selectedOrder.value.items) === JSON.stringify(sortedItems)) {
         replaceOrderLocally(previousOrder)
       }
       if (isCurrent() && selectedOrder.value?.id === orderId) {

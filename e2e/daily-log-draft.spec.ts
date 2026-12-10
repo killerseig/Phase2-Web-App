@@ -2,6 +2,18 @@ import { expect, test } from './helpers/test.js'
 import { createDailyLogsFixture, gotoPhase2App } from './helpers/phase2AppFixture.js'
 
 test.describe('daily log draft regressions', () => {
+  test('changing history saves the current crew entry before opening another log', async ({ page }) => {
+    const fixture = createDailyLogsFixture()
+    fixture.dailyLogs.push({ ...structuredClone(fixture.dailyLogs[0]), id: 'daily-log-2', sequenceNumber: 2, status: 'submitted' })
+    await gotoPhase2App(page, '/jobs/job-e2e/daily-logs?date=2026-06-04&logId=daily-log-1', fixture)
+    const trade = page.locator('.daily-log-manpower-card').getByRole('textbox', { name: 'Trade', exact: true }).first()
+    await trade.fill('Synthetic drywall crew')
+    await page.getByTestId('dailylog-history-daily-log-2').click()
+    await expect(page.getByTestId('dailylog-history-daily-log-2')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTestId('dailylog-history-daily-log-1').click()
+    await expect(trade).toHaveValue('Synthetic drywall crew')
+  })
+
   test('email deep links open the exact submitted daily log for that date', async ({ page }) => {
     const fixture = createDailyLogsFixture()
     fixture.dailyLogs[0].status = 'submitted'

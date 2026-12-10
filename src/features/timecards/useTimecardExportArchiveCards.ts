@@ -1,4 +1,4 @@
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import {
   decorateTimecardExportArchiveCards,
   getNextTimecardExportSortIndex,
@@ -26,6 +26,14 @@ export function useTimecardExportArchiveCards(options: UseTimecardExportArchiveC
   const cardsByWeekId = reactive<Record<string, TimecardExportArchiveCardRecord[]>>({})
   const pendingCardWeekIds = reactive<Record<string, boolean>>({})
   const cardReads = new Map<string, () => void>()
+  const completedVersions = reactive(new Map<string, string>())
+  const failedWeeks = reactive(new Set<string>())
+  const allWeeksReady = computed(() => {
+    const weeks = options.filteredWeeks.value
+    const selected = new Set(weeks.map(week => week.id))
+    return weeks.every(week => completedVersions.get(week.id) === weekVersion(week))
+      && cards.value.every(card => selected.has(card.archiveWeekId))
+  })
   const loadedVersions = new Map<string, string>()
   function weekVersion(week: TimecardWeekRecord) {
     return JSON.stringify([week.updatedAt, week.employeeCardCount, week.weekStartDate])
@@ -57,6 +65,8 @@ export function useTimecardExportArchiveCards(options: UseTimecardExportArchiveC
     if (weekId) {
       cardReads.get(weekId)?.()
       cardReads.delete(weekId)
+      completedVersions.delete(weekId)
+      failedWeeks.delete(weekId)
       loadedVersions.delete(weekId)
       delete cardsByWeekId[weekId]
       delete pendingCardWeekIds[weekId]
@@ -65,6 +75,8 @@ export function useTimecardExportArchiveCards(options: UseTimecardExportArchiveC
 
     cardReads.forEach((stop) => stop())
     cardReads.clear()
+    completedVersions.clear()
+    failedWeeks.clear()
     loadedVersions.clear()
     clearRecord(cardsByWeekId)
     clearRecord(pendingCardWeekIds)
@@ -106,6 +118,8 @@ export function useTimecardExportArchiveCards(options: UseTimecardExportArchiveC
       }
 
       cardReads.get(week.id)?.()
+      completedVersions.delete(week.id)
+      failedWeeks.delete(week.id)
       loadedVersions.set(week.id, version)
       pendingCardWeekIds[week.id] = true
       const stop = loadArchiveWeekCards(
@@ -118,12 +132,14 @@ export function useTimecardExportArchiveCards(options: UseTimecardExportArchiveC
             decorateArchiveCards(week, nextCards),
           )
           delete pendingCardWeekIds[week.id]
+          completedVersions.set(week.id, version)
           rebuildArchiveCards()
           syncCardsLoadingState()
         },
         (error) => {
           delete pendingCardWeekIds[week.id]
           syncCardsLoadingState()
+          failedWeeks.add(week.id)
           options.onError(error, week)
         },
       )
@@ -143,6 +159,11 @@ export function useTimecardExportArchiveCards(options: UseTimecardExportArchiveC
       }
     },
   )
+
+  function retryFailedWeeks() {
+    for (const id of failedWeeks) loadedVersions.delete(id)
+    syncCardsForFilteredWeeks()
+  }
 
   function redecorateLoadedCards() {
     Object.keys(cardsByWeekId).forEach((weekId) => {
@@ -168,6 +189,9 @@ export function useTimecardExportArchiveCards(options: UseTimecardExportArchiveC
   return {
     cards,
     cardsByWeekId,
+    allWeeksReady,
+    failedWeeks,
+    retryFailedWeeks,
     cardsLoading,
     deleteWeekCache,
     getNextSortIndexForWeek,
