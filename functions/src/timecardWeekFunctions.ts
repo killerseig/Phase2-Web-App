@@ -945,25 +945,23 @@ export const deleteTimecardWeekRecord = onCall(async (request) => {
   const weekId = text(request.data?.weekId)
   if (!weekId) throw new HttpsError('invalid-argument', 'weekId is required')
 
-  const { weekRef, week } = await getWeekDoc(weekId)
   const user = await getAuthorizedUser(request.auth.uid)
   if (!(user.role === 'admin' || user.role === 'payroll')) {
     throw new HttpsError('permission-denied', 'Only admins or payroll can delete timecard weeks.')
   }
 
-  if (text(week.status) === 'submitted') {
-    throw new HttpsError('failed-precondition', 'Submitted weeks cannot be deleted.')
-  }
-
-  const cardsSnap = await db.collection('timecardWeeks').doc(weekId).collection('cards').get()
-  const batch = db.batch()
-  cardsSnap.docs.forEach((cardDoc) => {
-    batch.delete(cardDoc.ref)
+  const weekRef = db.collection('timecardWeeks').doc(weekId)
+  return db.runTransaction(async tx => {
+    const week = await tx.get(weekRef)
+    if (!week.exists) throw new HttpsError('not-found', 'Timecard week not found.')
+    if (week.get('status') === 'submitted') {
+      throw new HttpsError('failed-precondition', 'Submitted weeks cannot be deleted.')
+    }
+    const cards = await tx.get(weekRef.collection('cards'))
+    for (const card of cards.docs) tx.delete(card.ref)
+    tx.delete(weekRef)
+    return { success: true }
   })
-  batch.delete(weekRef)
-  await batch.commit()
-
-  return { success: true }
 })
 
 interface ReopenTimecardWeekDependencies {

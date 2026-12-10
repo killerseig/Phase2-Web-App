@@ -975,6 +975,7 @@ export async function handleSendDailyLogEmail(
   request: CallableRequestLike,
   deps: SendDailyLogEmailDependencies = defaultSendDailyLogEmailDependencies,
   queuedStatus?: (id: string) => Promise<string | undefined>,
+  beforeProviderSend?: () => Promise<void>,
 ) {
   if (!request.auth) {
     throw new Error(ERROR_MESSAGES.NOT_SIGNED_IN)
@@ -1011,15 +1012,18 @@ export async function handleSendDailyLogEmail(
       operationId,
     }
 
-    const claimStatus = await deps.claimSubmittedEmailOperation(
-      db,
-      statusRefs,
-      operationId,
-      operationContext,
-    )
-    const claimMessage = getSubmittedEmailClaimShortCircuitMessage(claimStatus)
-    if (claimMessage) {
-      return { success: true, message: claimMessage }
+    // Queued deliveries hold their own transaction-backed claim through preparation and send.
+    if (!beforeProviderSend) {
+      const claimStatus = await deps.claimSubmittedEmailOperation(
+        db,
+        statusRefs,
+        operationId,
+        operationContext,
+      )
+      const claimMessage = getSubmittedEmailClaimShortCircuitMessage(claimStatus)
+      if (claimMessage) {
+        return { success: true, message: claimMessage }
+      }
     }
 
     if (!deps.isEmailEnabled()) {
@@ -1093,7 +1097,7 @@ export async function handleSendDailyLogEmail(
         },
       )
 
-      await deps.sendEmail({
+      const email = {
         ...emailRouting,
         subject: buildDailyLogEmailSubject(
           job || { id: '', name: 'Unknown Job', number: '' },
@@ -1108,7 +1112,9 @@ export async function handleSendDailyLogEmail(
           { dailyLogUrl, inlinePhotoPreviews: [] },
         ),
         ...(inlinePhotos.attachments.length ? { attachments: inlinePhotos.attachments } : {}),
-      })
+      }
+      await beforeProviderSend?.()
+      await deps.sendEmail(email)
     } catch (emailError: any) {
       await deps.recordSubmittedEmailStatus(
         statusRefs,
@@ -2243,6 +2249,7 @@ export async function handleSendShopOrderEmail(
   request: CallableRequestLike,
   deps: SendShopOrderEmailDependencies = defaultSendShopOrderEmailDependencies,
   queuedStatus?: (id: string) => Promise<string | undefined>,
+  beforeProviderSend?: () => Promise<void>,
 ) {
   if (!request.auth) {
     throw new Error(ERROR_MESSAGES.NOT_SIGNED_IN)
@@ -2277,15 +2284,18 @@ export async function handleSendShopOrderEmail(
       operationId,
     }
 
-    const claimStatus = await deps.claimSubmittedEmailOperation(
-      db,
-      statusRefs,
-      operationId,
-      operationContext,
-    )
-    const claimMessage = getSubmittedEmailClaimShortCircuitMessage(claimStatus)
-    if (claimMessage) {
-      return { success: true, message: claimMessage }
+    // Queued deliveries hold their own transaction-backed claim through preparation and send.
+    if (!beforeProviderSend) {
+      const claimStatus = await deps.claimSubmittedEmailOperation(
+        db,
+        statusRefs,
+        operationId,
+        operationContext,
+      )
+      const claimMessage = getSubmittedEmailClaimShortCircuitMessage(claimStatus)
+      if (claimMessage) {
+        return { success: true, message: claimMessage }
+      }
     }
 
     if (!deps.isEmailEnabled()) {
@@ -2365,7 +2375,7 @@ export async function handleSendShopOrderEmail(
       const emailHtml = deps.buildShopOrderEmail(order, costCodesByCatalogItemId)
       const pdfBuffer = await deps.buildShopOrderPdfBuffer(order, costCodesByCatalogItemId)
 
-      await deps.sendEmail({
+      const email = {
         ...emailRouting,
         subject: buildShopOrderEmailSubject(order, job),
         html: emailHtml,
@@ -2376,7 +2386,9 @@ export async function handleSendShopOrderEmail(
             contentBytes: pdfBuffer.toString('base64'),
           },
         ],
-      })
+      }
+      await beforeProviderSend?.()
+      await deps.sendEmail(email)
     } catch (emailError: any) {
       await deps.recordSubmittedEmailStatus(
         statusRefs,

@@ -8,6 +8,7 @@ import { httpsCallable } from 'firebase/functions'
 import { requireFirebaseServices } from '@/firebase'
 import {
   createE2EShopOrder,
+  getShopOrdersForJob,
   deleteE2EShopOrder,
   isE2EActive,
   sendE2EShopOrderSubmissionEmail,
@@ -41,7 +42,13 @@ export interface ShopOrderActor {
   displayName: string | null
 }
 
+export interface ShopHistoryCursor {
+  id: string
+  time?: unknown
+}
+
 interface ListShopOrdersResponse {
+  nextCursor?: ShopHistoryCursor | null
   orders: Array<Record<string, unknown> & { id: string }>
 }
 
@@ -145,7 +152,7 @@ function getOrderSortTimestamp(order: ShopOrderRecord) {
   return toAppMillis(order.submittedAt) || toAppMillis(order.updatedAt) || toAppMillis(order.createdAt)
 }
 
-function sortOrders(orders: ShopOrderRecord[]) {
+export function sortOrders(orders: ShopOrderRecord[]) {
   return orders
     .slice()
     .sort((left, right) => {
@@ -157,14 +164,35 @@ function sortOrders(orders: ShopOrderRecord[]) {
     })
 }
 
-async function fetchShopOrdersViaCallable(jobId: string) {
+async function fetchShopOrderPage(jobId: string, scope: 'drafts' | 'history' | 'legacy', cursor: ShopHistoryCursor | null = null) {
   const { functions } = requireFirebaseServices()
-  const callable = httpsCallable<{ jobId: string }, ListShopOrdersResponse>(
-    functions,
-    'listShopOrdersForCurrentUser',
+  const callable = httpsCallable<{ jobId: string; scope: string; cursor: ShopHistoryCursor | null }, ListShopOrdersResponse>(
+    functions, 'listShopOrdersForCurrentUser',
   )
-  const result = await callable({ jobId })
-  return sortOrders((result.data?.orders ?? []).map((order) => normalizeShopOrder(order.id, order)))
+  const result = await callable({ jobId, scope, cursor })
+  return {
+    orders: sortOrders(result.data.orders.map(order => normalizeShopOrder(order.id, order))),
+    nextCursor: result.data.nextCursor ?? null,
+  }
+}
+
+export async function fetchShopOrderHistory(jobId: string, scope: 'history' | 'legacy', cursor: ShopHistoryCursor | null) {
+  if (isE2EActive()) {
+    const rows = getShopOrdersForJob(jobId).filter(order => scope === 'history' && order.status === 'submitted')
+    const start = cursor ? rows.findIndex(order => order.id === cursor.id) + 1 : 0
+    const orders = rows.slice(start, start + 25)
+    return { orders, nextCursor: start + 25 < rows.length ? { id: orders[24]!.id } : null }
+  }
+  return fetchShopOrderPage(jobId, scope, cursor)
+}
+
+export async function fetchSubmittedShopOrder(jobId: string, id: string) {
+  if (isE2EActive()) return getShopOrdersForJob(jobId).find(order => order.id === id)
+  const { functions } = requireFirebaseServices()
+  const read = httpsCallable<{ jobId: string; scope: string; id: string }, ListShopOrdersResponse>(functions, 'listShopOrdersForCurrentUser')
+  const { data } = await read({ jobId, scope: 'submittedOrder', id })
+  const order = data.orders[0]
+  return order && normalizeShopOrder(order.id, order)
 }
 
 export function subscribeShopOrders(
@@ -173,15 +201,15 @@ export function subscribeShopOrders(
   onError?: (error: unknown) => void,
 ): Unsubscribe {
   if (isE2EActive()) {
-    return subscribeE2EShopOrders(jobId, onUpdate)
+    return subscribeE2EShopOrders(jobId, rows => onUpdate(rows.filter(order => order.status === 'draft')))
   }
 
   const { db } = requireFirebaseServices()
   return subscribeWorkflowQuery(
     'shopOrders',
-    query(collection(db, 'shopOrders'), where('jobId', '==', jobId)),
+    query(collection(db, 'shopOrders'), where('jobId', '==', jobId), where('status', '==', 'draft')),
     (docs) => sortOrders(docs.map((doc) => normalizeShopOrder(doc.id, doc.data()))),
-    () => fetchShopOrdersViaCallable(jobId),
+    async () => (await fetchShopOrderPage(jobId, 'drafts')).orders,
     onUpdate,
     onError,
   )

@@ -38,6 +38,15 @@
       "collectionGroup": "shopOrders",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "jobId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "submittedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "shopOrders",
+      "queryScope": "COLLECTION",
+      "fields": [
         {
           "fieldPath": "jobId",
           "order": "ASCENDING"

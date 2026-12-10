@@ -4,6 +4,7 @@ import {
   toDailyLogAttachmentSection,
   type DailyLogAttachmentSectionKey,
 } from '@/features/dailyLogs/viewHelpers'
+import { isInterruptedDailyLogRequest, retryDailyLogSubmission } from '@/services/dailyLogRequests'
 import { isSupportedDailyLogPhotoFile } from '@/features/dailyLogs/photoUpload'
 import {
   deleteDailyLogAttachment,
@@ -126,25 +127,44 @@ export function useDailyLogAttachments({
         if (!pendingAttachments.length) return
 
         const attachmentsToPersist = pendingAttachments
+        if (selectedLog.value?.id !== targetDailyLogId) {
+          await Promise.allSettled(attachmentsToPersist.map(attachment =>
+            deleteDailyLogAttachment(attachment.path, attachment.thumbnailPath)))
+          throw new Error('The selected log changed during upload. Reopen the original log to add these files.')
+        }
         const previousAttachments = form.value.attachments
         form.value.attachments = [...previousAttachments, ...attachmentsToPersist]
 
+        const payload = preparePayload(form.value)
+        const input = { payload, basePayload: lastSavedPayload.value }
+        const actor = getActor()
+        let uncertain = false
         try {
-          const payload = preparePayload(form.value)
-          await updateDailyLogRecord(
-            targetDailyLogId,
-            { payload, basePayload: lastSavedPayload.value },
-            getActor(),
-          )
-          setSavedPayloadSnapshot(payload)
+          await retryDailyLogSubmission(async () => {
+            try {
+              await updateDailyLogRecord(targetDailyLogId, input, actor)
+            } catch (error) {
+              const cause = error instanceof Error ? (error as Error & { cause?: unknown }).cause ?? error : error
+              const code = (cause as { code?: string } | null)?.code
+              // Only an explicit server rejection proves this attempt did not commit.
+              if (!['functions/permission-denied', 'functions/unauthenticated', 'functions/invalid-argument',
+                'functions/failed-precondition', 'functions/not-found'].includes(code ?? '')) uncertain = true
+              if (isInterruptedDailyLogRequest(cause)) throw cause
+              throw error
+            }
+          })
+          if (selectedLog.value?.id === targetDailyLogId) setSavedPayloadSnapshot(payload)
           pendingAttachments = []
         } catch (error) {
-          form.value.attachments = previousAttachments
-          await Promise.allSettled(
-            attachmentsToPersist.map((attachment) =>
-              deleteDailyLogAttachment(attachment.path, attachment.thumbnailPath),
-            ),
-          )
+          if (uncertain) {
+            throw new Error('Photo save could not be confirmed. Your files are preserved. Check the log and save again if needed.')
+          }
+          if (selectedLog.value?.id === targetDailyLogId) {
+            const rejected = new Set(attachmentsToPersist.map(attachment => attachment.path))
+            form.value.attachments = form.value.attachments.filter(attachment => !rejected.has(attachment.path))
+          }
+          await Promise.allSettled(attachmentsToPersist.map(attachment =>
+            deleteDailyLogAttachment(attachment.path, attachment.thumbnailPath)))
           throw error
         }
       }

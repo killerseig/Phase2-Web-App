@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useCurrentActor } from '@/composables/useCurrentActor'
 import { usePageMessages } from '@/composables/usePageMessages'
 import { useRouteJobContext } from '@/composables/useRouteJobContext'
@@ -78,6 +79,10 @@ const {
 
 const {
   orders,
+  historyStage,
+  historyLoading,
+  loadOrderHistory,
+  rememberSubmittedOrder,
   ordersError,
   ordersLoading,
   replaceOrderLocally,
@@ -139,6 +144,9 @@ const {
   clearOrderMetaSaveTimer,
   ensureFreshDraftDeliveryDate,
   hasSelectedOrderChanged,
+  hasUnsavedOrderMetaChanges,
+  prepareOrderMetaNavigation,
+  savingOrderMeta,
   orderMetaForm,
   queueOrderMetaSave,
   saveOrderMetaImmediately,
@@ -210,6 +218,7 @@ const {
   openSubmitConfirm,
   orderMetaForm,
   requestDeleteDraftOrder,
+  rememberSubmittedOrder,
   saveOrderMetaImmediately,
   selectedOrder,
   selectedOrderId,
@@ -257,6 +266,20 @@ useShopOrderSubscriptionLifecycle({
   subscribeCatalogRecords,
   subscribeRouteJob,
 })
+async function selectOrderSafely(orderId: string) {
+  if (orderId !== selectedOrderId.value && await prepareOrderMetaNavigation()) selectOrder(orderId)
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  if (hasUnsavedOrderMetaChanges.value || savingOrderMeta.value) {
+    event.preventDefault()
+    event.returnValue = ''
+  }
+}
+onBeforeRouteLeave(prepareOrderMetaNavigation)
+onBeforeRouteUpdate((to, from) => to.params.jobId === from.params.jobId || prepareOrderMetaNavigation())
+onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnload))
 </script>
 
 <template>
@@ -325,6 +348,9 @@ useShopOrderSubscriptionLifecycle({
         :orders="orders"
         :orders-count="orders.length"
         :orders-loading="ordersLoading"
+        :history-stage="historyStage"
+        :history-loading="historyLoading"
+        @load-history="loadOrderHistory"
         :selected-order="selectedOrder"
         :selected-order-id="selectedOrderId"
         :submitted-orders-count="submittedOrders.length"
@@ -333,7 +359,7 @@ useShopOrderSubscriptionLifecycle({
         @delete-selected-order="handleDeleteSelectedOrder"
         @remove-item="requestRemoveOrderItem"
         @save-note="handleOrderItemNoteBlur"
-        @select-order="selectOrder"
+        @select-order="selectOrderSafely"
         @submit-order="handleSubmitSelectedOrder"
         @update-note-draft="handleOrderItemNoteInput"
         @update-quantity="updateOrderItemQuantity"

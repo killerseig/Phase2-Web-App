@@ -76,6 +76,17 @@ test.describe('shop order workspace regressions', () => {
       .toBe('normal')
   })
 
+  test('switching to history saves delivery comments on the original draft', async ({ page }) => {
+    await gotoShopOrderApp(page)
+    await page.getByTestId('shoporder-load-history').click()
+    const comments = page.getByTestId('shoporder-comments')
+    await comments.fill('Use the west gate for delivery')
+    await page.locator('.shop-orders-history-row').filter({ hasText: 'Order #20260604145900' }).click()
+    await expect(comments).toBeHidden()
+    await page.locator('.shop-orders-history-row').filter({ hasText: 'Draft' }).click()
+    await expect(comments).toHaveValue('Use the west gate for delivery')
+  })
+
   test('draft orders start with the next Thursday delivery date', async ({ page }) => {
     await gotoShopOrderApp(page)
 
@@ -391,6 +402,7 @@ test.describe('shop order workspace regressions', () => {
   test('starting a new order from submitted history clears the previous order state', async ({ page }) => {
     await gotoShopOrderApp(page)
 
+    await page.getByTestId('shoporder-load-history').click()
     await page.locator('.shop-orders-history-row').filter({ hasText: 'Order #20260604145900' }).click()
 
     await expect(page.getByTestId('shoporder-comments-readonly')).toHaveText('Previous order')

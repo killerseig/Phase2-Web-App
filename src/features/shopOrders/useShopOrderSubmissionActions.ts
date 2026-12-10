@@ -21,6 +21,7 @@ interface UseShopOrderSubmissionActionsOptions {
   itemActionLoading: WritableRef<boolean>
   openSubmitConfirm: () => void
   orderMetaForm: ShopOrderMetaFormLike
+  rememberSubmittedOrder?: (order: ShopOrderRecord) => Promise<void>
   requestDeleteDraftOrder: () => void
   saveOrderMetaImmediately: () => Promise<boolean>
   selectedOrder: ReadonlyRef<ShopOrderRecord | null>
@@ -39,6 +40,7 @@ export function useShopOrderSubmissionActions({
   openSubmitConfirm,
   orderMetaForm,
   requestDeleteDraftOrder,
+  rememberSubmittedOrder,
   saveOrderMetaImmediately,
   selectedOrder,
   selectedOrderId,
@@ -101,9 +103,14 @@ export function useShopOrderSubmissionActions({
     setActionError('')
 
     try {
-      const submittedOrderId = selectedOrder.value.id
+      const submitted = selectedOrder.value
 
-      await updateShopOrderRecord(submittedOrderId, { status: 'submitted' }, getActor())
+      await updateShopOrderRecord(submitted.id, { status: 'submitted' }, getActor())
+      if (rememberSubmittedOrder) {
+        const refreshed = rememberSubmittedOrder(submitted)
+        selectedOrderId.value = submitted.id
+        await refreshed
+      }
       setActionInfo('Shop order submitted. Email queued.')
       closeSubmitConfirm()
     } catch (error) {

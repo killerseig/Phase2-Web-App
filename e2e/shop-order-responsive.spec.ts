@@ -261,6 +261,7 @@ test.describe('shop order drawer', () => {
     await gotoPhase2App(page, '/jobs/job-e2e/shop-orders', fixture)
     await expect(page.getByTestId('shoporder-view-order')).toBeVisible()
     await openOrderWorkspace(page)
+    await page.getByTestId('shoporder-load-history').click()
     await page.locator('.shop-orders-history-row').filter({ hasText: 'Order #20260604145900' }).tap()
     await expect(page.getByTestId('shoporder-delivery-date-readonly')).toBeVisible()
     await page.getByTestId('shoporder-close-drawer').tap()
