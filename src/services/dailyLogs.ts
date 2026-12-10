@@ -60,6 +60,8 @@ export interface CreateDailyLogInput {
 }
 
 export interface UpdateDailyLogInput {
+  basePayload?: DailyLogPayload
+  baseFields?: Partial<Record<DailyLogTextFieldKey, string>>
   payload?: DailyLogPayload
   payloadFields?: Partial<Record<DailyLogTextFieldKey, string>>
   status?: DailyLogStatus
@@ -457,6 +459,8 @@ export async function updateDailyLogRecord(
   const request = {
     dailyLogId,
     ...(input.payload ? { payload: serializePayloadForCallable(input.payload) } : {}),
+    ...(input.basePayload ? { basePayload: serializePayloadForCallable(input.basePayload) } : {}),
+    ...(input.baseFields ? { baseFields: { ...input.baseFields } } : {}),
     ...(input.payloadFields ? { payloadFields: { ...input.payloadFields } } : {}),
     ...(input.status ? { status: input.status } : {}),
     ...('additionalRecipients' in input

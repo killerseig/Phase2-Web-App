@@ -121,6 +121,7 @@ function mountAttachments(
   const setSavedPayloadSnapshot = vi.fn()
 
   const attachments = useDailyLogAttachments({
+    lastSavedPayload: computed(() => selectedLog.value?.payload ?? form.value),
     canEditSelectedLog: computed(() => canEdit.value),
     clearActionError: () => {
       actionErrors.push('')
@@ -226,6 +227,7 @@ describe('useDailyLogAttachments', () => {
     expect(updateDailyLogRecordMock).toHaveBeenCalledWith(
       'daily-log-1',
       {
+        basePayload: expect.any(Object),
         payload: expect.objectContaining({
           attachments: expect.arrayContaining([uploadedAttachment]),
         }),
@@ -424,6 +426,7 @@ describe('useDailyLogAttachments', () => {
     expect(updateDailyLogRecordMock).toHaveBeenCalledWith(
       'daily-log-1',
       {
+        basePayload: expect.any(Object),
         payload: expect.objectContaining({
           attachments: expect.not.arrayContaining([
             expect.objectContaining({
@@ -451,17 +454,17 @@ describe('useDailyLogAttachments', () => {
   })
 
   it('reports delete failures without removing the local attachment', async () => {
-    deleteDailyLogAttachmentMock.mockRejectedValueOnce(new Error('Storage unavailable'))
+    updateDailyLogRecordMock.mockRejectedValueOnce(new Error('Draft changed'))
     const { actionErrors, attachments, form } = mountAttachments()
 
     await attachments.handleDeleteAttachment('dailyLogs/job-1/log-1/qc.jpg')
 
     expect(actionErrors).toContain('')
-    expect(actionErrors).toContain('Storage unavailable')
+    expect(actionErrors).toContain('Draft changed')
     expect(form.value.attachments.some((attachment) => attachment.path.endsWith('/qc.jpg'))).toBe(
       true,
     )
-    expect(updateDailyLogRecordMock).not.toHaveBeenCalled()
+    expect(deleteDailyLogAttachmentMock).not.toHaveBeenCalled()
     expect(attachments.qcAttachmentBusy.value).toBe(false)
   })
 })

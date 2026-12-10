@@ -1,12 +1,9 @@
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
-  getDocs,
   onSnapshot,
   query,
-  serverTimestamp,
   type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore'
@@ -58,24 +55,6 @@ function sortEmployees(employees: EmployeeRecord[]): EmployeeRecord[] {
   })
 }
 
-async function listEmployees(): Promise<EmployeeRecord[]> {
-  const { db } = requireFirebaseServices()
-  const snapshot = await getDocs(query(collection(db, 'employees')))
-  return sortEmployees(snapshot.docs.map((item) => normalizeEmployee(item.id, item.data())))
-}
-
-async function assertUniqueEmployeeNumber(employeeNumber: string, excludeId?: string) {
-  const normalizedNumber = employeeNumber.trim()
-  const existingEmployees = await listEmployees()
-  const duplicate = existingEmployees.find(
-    (employee) => employee.employeeNumber.trim() === normalizedNumber && employee.id !== excludeId,
-  )
-
-  if (duplicate) {
-    throw new Error(`Employee number ${normalizedNumber} already exists.`)
-  }
-}
-
 export function subscribeEmployees(
   onUpdate: (employees: EmployeeRecord[]) => void,
   onError?: (error: unknown) => void,
@@ -103,21 +82,9 @@ export async function createEmployeeRecord(input: EmployeeInput): Promise<string
   }
 
   try {
-    const { db } = requireFirebaseServices()
-    await assertUniqueEmployeeNumber(input.employeeNumber)
-
-    const reference = await addDoc(collection(db, 'employees'), {
-      employeeNumber: input.employeeNumber.trim(),
-      firstName: input.firstName.trim(),
-      lastName: input.lastName.trim(),
-      occupation: input.occupation.trim(),
-      active: input.active,
-      isContractor: input.isContractor,
-      updatedAt: serverTimestamp(),
-      createdAt: serverTimestamp(),
-    })
-
-    return reference.id
+    const { functions } = requireFirebaseServices()
+    const create = httpsCallable<EmployeeInput & { action: 'create' }, { id: string }>(functions, 'updateEmployeeRosterRecord')
+    return (await create({ ...input, action: 'create' })).data.id
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to create employee.'))
   }

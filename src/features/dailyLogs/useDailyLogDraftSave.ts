@@ -42,7 +42,7 @@ export function useDailyLogDraftSave(options: UseDailyLogDraftSaveOptions) {
   function setSavedPayloadSnapshot(payload: DailyLogPayload = options.form.value) {
     snapshotVersion += 1
     const prepared = options.preparePayload(payload)
-    lastSavedPayload.value = cloneDailyLogPayload(prepared)
+    lastSavedPayload.value = cloneDailyLogPayload(payload)
     lastSavedSignature.value = JSON.stringify(prepared)
   }
 
@@ -102,7 +102,7 @@ export function useDailyLogDraftSave(options: UseDailyLogDraftSaveOptions) {
     const nextSignature = JSON.stringify(nextPayload)
     if (nextSignature === lastSavedSignature.value) return true
 
-    return persistSnapshot(log.id, { payload: cloneDailyLogPayload(nextPayload) }, () => {
+    return persistSnapshot(log.id, { payload: cloneDailyLogPayload(nextPayload), basePayload: lastSavedPayload.value }, () => {
       lastSavedPayload.value = cloneDailyLogPayload(nextPayload)
       lastSavedSignature.value = nextSignature
     })
@@ -118,14 +118,14 @@ export function useDailyLogDraftSave(options: UseDailyLogDraftSaveOptions) {
     const savedValue = String(lastSavedPayload.value[fieldKey] ?? '')
     if (nextValue === savedValue) return true
 
-    return persistSnapshot(log.id, { payloadFields: { [fieldKey]: nextValue } }, () => {
+    return persistSnapshot(log.id, { payloadFields: { [fieldKey]: nextValue }, baseFields: { [fieldKey]: savedValue } }, () => {
       lastSavedPayload.value[fieldKey] = nextValue
 
       if (fieldKey === 'qcAreasInspected') {
         lastSavedPayload.value.qcInspection = nextValue
       }
 
-      lastSavedSignature.value = JSON.stringify(lastSavedPayload.value)
+      lastSavedSignature.value = serializePayload(lastSavedPayload.value)
     })
   }
 

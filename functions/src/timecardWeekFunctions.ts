@@ -11,6 +11,8 @@ import {
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { buildSubmissionEmailRouting, buildTimecardEmailSubject, buildTimecardsEmail, isEmailEnabled, sendEmail } from './emailService'
 import {
+  buildSubmittedEmailClaimUpdate,
+  isSubmittedEmailOperationAlreadySent,
   buildSubmittedEmailOperationId,
   buildSubmittedEmailStatusUpdate,
   isSubmittedEmailOperationInProgress,
@@ -18,7 +20,6 @@ import {
 import { getEmailSettings, getJobDetails } from './firestoreService'
 import { getGraphEmailSecrets } from './functionConfig'
 import {
-  claimSubmittedEmailOperation,
   getSubmittedEmailClaimShortCircuitMessage,
 } from './submittedEmailOperations'
 import {
@@ -632,6 +633,7 @@ export async function sendSubmittedWeekEmail(
   jobId: string,
   submittedByName: string | null,
   submittedByEmail?: string,
+  validatedCards?: FirebaseFirestore.DocumentData[],
 ): Promise<SubmitTimecardWeekResponse> {
   if (!isEmailEnabled()) {
     return {
@@ -656,7 +658,7 @@ export async function sendSubmittedWeekEmail(
     }
   }
 
-  const cards = await listWeekCards(weekId)
+  const cards = validatedCards ?? await listWeekCards(weekId)
   if (!cards.length) {
     return {
       success: true,
@@ -914,28 +916,25 @@ export const deleteTimecardCardRecord = onCall(async (request) => {
   if (!weekId) throw new HttpsError('invalid-argument', 'weekId is required')
   if (!cardId) throw new HttpsError('invalid-argument', 'cardId is required')
 
-  const { weekRef, week, jobId } = await getWeekDoc(weekId)
+  const { weekRef, jobId } = await getWeekDoc(weekId)
   const user = await getAuthorizedUser(request.auth.uid)
   await assertCanAccessWeek(user, jobId)
-
-  if (text(week.status) === 'submitted' && !(user.role === 'admin' || user.role === 'payroll')) {
-    throw new HttpsError('failed-precondition', SUBMITTED_WEEK_LOCKED_MESSAGE)
-  }
-
-  const cardRef = db.collection('timecardWeeks').doc(weekId).collection('cards').doc(cardId)
-  const cardSnap = await cardRef.get()
-  if (!cardSnap.exists) {
-    throw new HttpsError('not-found', 'Timecard card not found.')
-  }
-
-  await cardRef.delete()
-  await weekRef.update({
-    employeeCardCount: FieldValue.increment(-1),
-    updatedAt: FieldValue.serverTimestamp(),
-    updatedByUserId: request.auth.uid,
+  const cardRef = weekRef.collection('cards').doc(cardId)
+  return db.runTransaction(async tx => {
+    const [week, card] = await Promise.all([tx.get(weekRef), tx.get(cardRef)])
+    if (!week.exists) throw new HttpsError('not-found', 'Timecard week not found.')
+    if (!card.exists) return { success: true }
+    if (week.get('status') === 'submitted' && user.role !== 'admin' && user.role !== 'payroll') {
+      throw new HttpsError('failed-precondition', SUBMITTED_WEEK_LOCKED_MESSAGE)
+    }
+    tx.delete(cardRef)
+    tx.update(weekRef, {
+      employeeCardCount: FieldValue.increment(-1),
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedByUserId: user.uid,
+    })
+    return { success: true }
   })
-
-  return { success: true }
 })
 
 export const deleteTimecardWeekRecord = onCall(async (request) => {
@@ -1051,8 +1050,6 @@ interface SubmitTimecardWeekDependencies {
   getWeekDoc: typeof getWeekDoc
   getAuthorizedUser: typeof getAuthorizedUser
   getJobDetails: typeof getJobDetails
-  listWeekCards: typeof listWeekCards
-  claimSubmittedEmailOperation: typeof claimSubmittedEmailOperation
   sendSubmittedWeekEmail: typeof sendSubmittedWeekEmail
   buildSubmittedEmailStatusUpdate: typeof buildSubmittedEmailStatusUpdate
 }
@@ -1061,8 +1058,6 @@ const defaultSubmitTimecardWeekDependencies: SubmitTimecardWeekDependencies = {
   getWeekDoc,
   getAuthorizedUser,
   getJobDetails,
-  listWeekCards,
-  claimSubmittedEmailOperation,
   sendSubmittedWeekEmail,
   buildSubmittedEmailStatusUpdate,
 }
@@ -1078,56 +1073,50 @@ export async function handleSubmitTimecardWeekRecord(
   const weekId = text(request.data?.weekId)
   if (!weekId) throw new HttpsError('invalid-argument', 'weekId is required')
 
-  const { weekRef, week, jobId } = await deps.getWeekDoc(weekId)
+  const { weekRef, jobId } = await deps.getWeekDoc(weekId)
   const user = await deps.getAuthorizedUser(request.auth.uid)
   await assertCanAccessWeek(user, jobId, deps.getJobDetails)
-  const cards = await deps.listWeekCards(weekId)
-  const requiredFieldIssues = findTimecardRequiredFieldIssues(cards)
-  if (requiredFieldIssues.length) {
-    throw new HttpsError(
-      'failed-precondition',
-      buildTimecardRequiredFieldsMessage(requiredFieldIssues),
-      { issues: requiredFieldIssues },
-    )
-  }
-
-  const operationId = buildSubmittedEmailOperationId('timecardWeekSubmittedEmail', weekId)
-  const operationContext = {
-    weekId,
-    jobId,
-    operation: 'submitTimecardWeekRecord',
-    operationId,
-  }
-
-  const claimStatus = await deps.claimSubmittedEmailOperation(db, [weekRef], operationId, operationContext)
-  const claimMessage = getSubmittedEmailClaimShortCircuitMessage(claimStatus)
-  if (claimMessage) {
-    return {
-      success: true,
-      emailSent: claimStatus === 'already-sent',
-      emailMessage: claimMessage,
-    }
-  }
-
   const submittedByUserId = request.auth.uid
   const submittedByName = user.displayName
-
-  await weekRef.update({
-    status: 'submitted',
-    submittedAt: FieldValue.serverTimestamp(),
-    submittedByUserId,
-    submittedByName,
-    updatedByUserId: request.auth.uid,
-    updatedAt: FieldValue.serverTimestamp(),
+  const operationId = buildSubmittedEmailOperationId('timecardWeekSubmittedEmail', weekId)
+  const submission = await weekRef.firestore.runTransaction(async tx => {
+    const snapshot = await tx.get(weekRef)
+    if (!snapshot.exists) throw new HttpsError('not-found', 'Timecard week not found.')
+    const week = snapshot.data()!
+    if (isSubmittedEmailOperationAlreadySent(week, operationId)) return { status: 'already-sent' as const }
+    if (isSubmittedEmailOperationInProgress(week, operationId)) return { status: 'in-progress' as const }
+    const rows = await tx.get(weekRef.collection('cards'))
+    const cards = rows.docs.map((doc): FirebaseFirestore.DocumentData => ({ ...doc.data(), id: doc.id }))
+      .sort((a, b) => numberOrZero(a.sortIndex) - numberOrZero(b.sortIndex))
+    const issues = findTimecardRequiredFieldIssues(cards)
+    if (issues.length) {
+      throw new HttpsError('failed-precondition', buildTimecardRequiredFieldsMessage(issues), { issues })
+    }
+    const stamp = FieldValue.serverTimestamp()
+    tx.update(weekRef, {
+      ...buildSubmittedEmailClaimUpdate(operationId, FieldValue),
+      ...(week.status === 'submitted' ? {} : {
+        status: 'submitted', submittedAt: stamp, submittedByUserId, submittedByName,
+        updatedByUserId: submittedByUserId, updatedAt: stamp,
+      }),
+    })
+    return { status: 'claimed' as const, week, cards }
   })
-
+  if (submission.status !== 'claimed') {
+    return {
+      success: true,
+      emailSent: submission.status === 'already-sent',
+      emailMessage: getSubmittedEmailClaimShortCircuitMessage(submission.status)!,
+    }
+  }
+  const { week, cards } = submission
   try {
     const emailResult = await deps.sendSubmittedWeekEmail(weekId, {
       ...week,
       submittedByUserId,
       submittedByName,
       status: 'submitted',
-    }, jobId, submittedByName, user.email)
+    }, jobId, submittedByName, user.email, cards)
 
     await weekRef.update(deps.buildSubmittedEmailStatusUpdate({
       emailSent: emailResult.emailSent,

@@ -327,7 +327,7 @@ test.describe('route access control', () => {
     await expect(page.getByTestId('daily-logs-page')).toBeVisible()
     await page.getByRole('button', { name: 'Submit Daily Log' }).click()
     await expect(page.getByText(/missing or insufficient permissions/i)).toHaveCount(0)
-    await expect(page.getByText('Daily log submitted and emailed.')).toBeVisible()
+    await expect(page.getByText('Daily log submitted. Email queued.')).toBeVisible()
   })
 
   test('foremen can type and save daily log draft fields for assigned jobs', async ({ page }) => {

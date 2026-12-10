@@ -133,6 +133,7 @@ const {
   handleDailyLogTextFieldBlur,
   hasUnsavedDraftChanges,
   hydrateForm,
+  lastSavedPayload,
   lastSavedSignature,
   prepareDraftNavigation,
   saveDraftImmediately,
@@ -187,6 +188,7 @@ const {
   uploadPtpAttachments,
   uploadQcAttachments,
 } = useDailyLogAttachments({
+  lastSavedPayload,
   canEditSelectedLog,
   clearActionError,
   form,
@@ -223,6 +225,7 @@ const {
   handleSubmit,
   submittingLog,
 } = useDailyLogActions({
+  lastSavedPayload,
   canDeleteSelectedLog,
   canEditSelectedLog,
   clonePreparedPayload,

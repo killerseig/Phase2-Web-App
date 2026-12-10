@@ -20,6 +20,7 @@ const submit = (uid, data = {}) =>
       dailyLogId: logRef.id,
       status: 'submitted',
       submissionRequestId: 'retry-request',
+      basePayload: {},
       payload: { weeklySchedule: 'Final schedule' },
       ...data,
     },
@@ -76,7 +77,7 @@ try {
   // remain supported.
   await logRef.set(draft)
   await submit('foreman', { submissionRequestId: undefined })
-  await submit('admin', { payload: { weeklySchedule: 'Admin correction' } })
+  await submit('admin', { basePayload: { weeklySchedule: 'Final schedule' }, payload: { weeklySchedule: 'Admin correction' } })
   assert.equal((await logRef.get()).data().payload.weeklySchedule, 'Admin correction')
   await db.doc('users/admin').update({ active: false })
   await assert.rejects(submit('admin'), { code: 'permission-denied' })

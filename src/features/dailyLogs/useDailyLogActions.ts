@@ -5,7 +5,6 @@ import {
   createDailyLogRecord,
   deleteDailyLogAttachment,
   deleteDailyLogRecord,
-  sendDailyLogEmail,
   updateDailyLogRecord,
   type DailyLogActor,
 } from '@/services/dailyLogs'
@@ -19,6 +18,7 @@ interface UseDailyLogActionsOptions {
   clonePreparedPayload: (payload?: DailyLogPayload) => DailyLogPayload
   currentUserId: ReadonlyRef<string | null>
   form: WritableRef<DailyLogPayload>
+  lastSavedPayload: ReadonlyRef<DailyLogPayload>
   getActor: () => DailyLogActor
   hasUnsavedDraftChanges: ReadonlyRef<boolean>
   job: ReadonlyRef<JobRecord | null>
@@ -41,6 +41,7 @@ export function useDailyLogActions({
   clonePreparedPayload,
   currentUserId,
   form,
+  lastSavedPayload,
   getActor,
   hasUnsavedDraftChanges,
   job,
@@ -151,10 +152,10 @@ export function useDailyLogActions({
 
     try {
       const submittedLogId = selectedLog.value.id
-      const submittedJobId = jobId.value
       await updateDailyLogRecord(
         submittedLogId,
         {
+          basePayload: lastSavedPayload.value,
           payload: preparedPayload,
           status: 'submitted',
         },
@@ -162,28 +163,7 @@ export function useDailyLogActions({
       )
       setSavedPayloadSnapshot(preparedPayload)
 
-      if (!submittedJobId) {
-        setActionInfo('Daily log submitted.')
-        return
-      }
-
-      try {
-        const emailMessage = await sendDailyLogEmail(submittedJobId, submittedLogId)
-        if (emailMessage.toLowerCase().includes('in progress')) {
-          setActionInfo('Daily log submitted. Email delivery is still in progress.')
-          return
-        }
-        if (emailMessage.toLowerCase().includes('skipped')) {
-          setActionInfo('Daily log submitted.')
-          return
-        }
-
-        setActionInfo('Daily log submitted and emailed.')
-      } catch (emailError) {
-        setActionError(
-          `Daily log submitted, but email failed. ${normalizeError(emailError, 'Failed to send the daily log email.')}`,
-        )
-      }
+      setActionInfo('Daily log submitted. Email queued.')
     } catch (error) {
       setActionError(normalizeError(error, 'Failed to submit the daily log.'))
     } finally {

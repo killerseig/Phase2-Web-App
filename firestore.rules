@@ -286,7 +286,7 @@ service cloud.firestore {
 
     match /employees/{employeeId} {
       allow read: if activeAppUser();
-      allow create, update, delete: if canManageEmployees();
+      allow delete: if canManageEmployees();
     }
 
     match /jobs/{jobId} {

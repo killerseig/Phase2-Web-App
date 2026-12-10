@@ -1,3 +1,5 @@
+import { queueFieldSubmission } from './fieldSubmissionQueue'
+import { isDeepStrictEqual } from 'node:util'
 import { createHash } from 'node:crypto'
 import {
   FieldValue,
@@ -121,6 +123,15 @@ function expectedDailyLogThumbnailPath(path: string, dailyLogId: string) {
   return `${prefix}thumbnails/${fileName}`
 }
 
+function attachmentCreatedAt(value: unknown) {
+  if (value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function') {
+    const date: unknown = value.toDate()
+    if (date instanceof Date) return date.toISOString()
+  }
+  if (value instanceof Date) return value.toISOString()
+  return value ?? null
+}
+
 function sanitizePayload(payload: any, dailyLogId: string) {
   const manpowerLines = Array.isArray(payload?.manpowerLines)
     ? payload.manpowerLines
@@ -168,7 +179,7 @@ function sanitizePayload(payload: any, dailyLogId: string) {
             ...(thumbnailPath ? { thumbnailPath } : {}),
             type: sanitizeAttachmentType(attachment?.type),
             description: text(attachment?.description),
-            createdAt: attachment?.createdAt ?? null,
+            createdAt: attachmentCreatedAt(attachment?.createdAt),
           }
         })
         .filter(
@@ -529,7 +540,20 @@ export const updateDailyLogRecordCallable = onCall(async (request) => {
     }
 
     if ('payload' in request.data && request.data?.payload) {
-      payload.payload = sanitizePayload(request.data.payload, dailyLogId)
+      if (!request.data.basePayload) throw new HttpsError('failed-precondition', 'Copy your edits and refresh this tab to save the daily log.')
+      const base = sanitizePayload(request.data.basePayload, dailyLogId)
+      const current = sanitizePayload(log.payload, dailyLogId)
+      const next = sanitizePayload(request.data.payload, dailyLogId)
+      const merged: Record<string, unknown> = { ...current }
+      for (const key of Object.keys(next) as Array<keyof typeof next>) {
+        if (isDeepStrictEqual(next[key], current[key])) continue
+        if (isDeepStrictEqual(base[key], current[key])) {
+          merged[key] = next[key]
+        } else if (!isDeepStrictEqual(base[key], next[key]) || request.data.status === 'submitted') {
+          throw new HttpsError('failed-precondition', 'This log changed on another device. Copy your edits and reopen the latest draft before saving or submitting.')
+        }
+      }
+      payload.payload = merged
     }
 
     if ('payloadFields' in request.data && request.data?.payloadFields) {
@@ -545,6 +569,14 @@ export const updateDailyLogRecordCallable = onCall(async (request) => {
           throw new HttpsError('invalid-argument', `Unsupported daily log field: ${fieldKey}`)
         }
 
+        const previous = request.data.baseFields
+        if (!previous || !(fieldKey in previous)) {
+          throw new HttpsError('failed-precondition', 'Copy your edits and refresh this tab to save the daily log.')
+        }
+        const saved = text(log.payload?.[fieldKey])
+        if (saved !== text(previous[fieldKey]) && saved !== text(fieldValue)) {
+          throw new HttpsError('failed-precondition', 'This field changed on another device. Copy your edits and reopen the latest draft.')
+        }
         payload[`payload.${fieldKey}`] = text(fieldValue)
 
         if (fieldKey === 'qcAreasInspected') {
@@ -566,6 +598,7 @@ export const updateDailyLogRecordCallable = onCall(async (request) => {
         payload.submittedByUserId = user.uid
         payload.submittedByName = user.displayName
         payload.submissionRequestId = submissionRequestId || null
+        if (log.status !== 'submitted') await queueFieldSubmission(transaction, 'dailyLog', dailyLogId, jobId, user.uid)
       }
     }
 
