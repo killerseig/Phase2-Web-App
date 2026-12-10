@@ -238,6 +238,22 @@ describe('useDailyLogAttachments', () => {
     expect(attachments.photoAttachmentBusy.value).toBe(false)
   })
 
+  it('preserves an uploaded image and thumbnail when the save acknowledgement is lost', async () => {
+    const { attachments, form } = mountAttachments()
+    const photo = makeAttachment({ path: 'dailyLogs/job-1/log-1/new.png', thumbnailPath: 'dailyLogs/job-1/log-1/thumb.png' })
+    uploadDailyLogAttachmentMock.mockResolvedValueOnce(photo)
+    let stored: DailyLogAttachmentRecord[] = []
+    updateDailyLogRecordMock.mockImplementationOnce(async (_id, input) => {
+      stored = input.payload!.attachments
+      throw new Error('Connection lost after commit')
+    })
+    await expect(attachments.uploadPhotoAttachments([{ file: makeImageFile(), description: '' }]))
+      .rejects.toThrow('Photo save could not be confirmed')
+    expect(stored).toContainEqual(photo)
+    expect(form.value.attachments).toContainEqual(photo)
+    expect(deleteDailyLogAttachmentMock).not.toHaveBeenCalled()
+  })
+
   it('uses the matching busy flag for PTP and QC uploads', async () => {
     const { attachments } = mountAttachments()
 

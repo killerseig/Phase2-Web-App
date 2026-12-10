@@ -12,11 +12,20 @@ import type {
   ShopOrderRecord,
 } from '@/types/domain'
 
+const historyLabels = {
+  initial: 'Load submitted orders',
+  more: 'Load more submitted orders',
+  legacy: 'Find older-format orders',
+  legacyMore: 'Continue older-format search',
+}
+
 defineProps<{
   canEditSelectedOrder: boolean
   comments: string
   createOrderLoading: boolean
   deliveryDate: string
+  historyStage?: 'initial' | 'more' | 'legacy' | 'legacyMore' | 'done'
+  historyLoading?: boolean
   draftOrdersCount: number
   itemActionLoading: boolean
   itemCount: number
@@ -39,6 +48,7 @@ const emit = defineEmits<{
   'update:comments': [value: string]
   'apply-thursday-delivery': []
   'delete-selected-order': []
+  'load-history': []
   'remove-item': [orderItemId: string]
   'save-note': [orderItemId: string]
   'select-order': [orderId: string]
@@ -109,7 +119,7 @@ const emit = defineEmits<{
           <div class="shop-orders-workspace-section__header-meta">
             <div class="shop-orders-history-summary">
               <span>{{ draftOrdersCount }} draft</span>
-              <span>{{ submittedOrdersCount }} submitted</span>
+              <span>{{ submittedOrdersCount }} submitted shown</span>
             </div>
             <AppButton
               v-if="selectedOrder?.status === 'draft'"
@@ -126,10 +136,19 @@ const emit = defineEmits<{
         </template>
 
         <ShopOrderHistoryList
+          v-if="orders.length || !historyStage || historyStage === 'done'"
           :orders="orders"
           :selected-order-id="selectedOrderId"
           @select="emit('select-order', $event)"
         />
+        <AppButton
+          v-if="historyStage && historyStage !== 'done'"
+          data-testid="shoporder-load-history"
+          :disabled="historyLoading"
+          @click="emit('load-history')"
+        >
+          {{ historyLoading ? 'Loading…' : historyLabels[historyStage] }}
+        </AppButton>
       </ShopOrderWorkspaceSection>
     </div>
   </AppPane>

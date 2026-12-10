@@ -1,6 +1,8 @@
 import { queueFieldSubmission } from './fieldSubmissionQueue'
 import {
+  FieldPath,
   FieldValue,
+  Timestamp,
   type DocumentSnapshot,
   type QueryDocumentSnapshot,
 } from 'firebase-admin/firestore'
@@ -272,10 +274,49 @@ export const listShopOrdersForCurrentUser = onCall(async (request) => {
     throw new HttpsError('permission-denied', 'Your account does not have access to this job shop order workspace.')
   }
 
-  const snapshot = await db.collection('shopOrders').where('jobId', '==', jobId).get()
-  return {
-    orders: sortOrderResponses(snapshot.docs.map(normalizeOrderForResponse)),
+  const jobOrders = db.collection('shopOrders').where('jobId', '==', jobId)
+  const scope = request.data?.scope
+  if (scope === 'submittedOrder') {
+    const id = text(request.data?.id)
+    if (!id || id.includes('/')) throw new HttpsError('invalid-argument', 'Invalid shop order.')
+    const order = await db.collection('shopOrders').doc(id).get()
+    return { orders: order.exists && order.get('jobId') === jobId && order.get('status') === 'submitted'
+      ? [normalizeOrderForResponse(order as QueryDocumentSnapshot)] : [] }
   }
+  if (!scope || scope === 'drafts') {
+    const drafts = await jobOrders.where('status', '==', 'draft').get()
+    if (scope === 'drafts') return { orders: sortOrderResponses(drafts.docs.map(normalizeOrderForResponse)) }
+    // Old clients have a single list and cannot request additional pages.
+    const recent = await jobOrders.where('status', '==', 'submitted').orderBy('submittedAt', 'desc').limit(25).get()
+    return { orders: sortOrderResponses([...drafts.docs, ...recent.docs].map(normalizeOrderForResponse)) }
+  }
+  if (scope !== 'history' && scope !== 'legacy') throw new HttpsError('invalid-argument', 'Invalid order list.')
+  const pageSize = 25
+  const cursor = request.data?.cursor
+  let page = scope === 'legacy' ? jobOrders.orderBy(FieldPath.documentId())
+    : jobOrders.where('status', '==', 'submitted').orderBy('submittedAt', 'desc').orderBy(FieldPath.documentId(), 'desc')
+  if (cursor) {
+    if (typeof cursor.id !== 'string' || !cursor.id || cursor.id.includes('/')) {
+      throw new HttpsError('invalid-argument', 'Invalid order history cursor.')
+    }
+    if (scope === 'legacy') page = page.startAfter(cursor.id)
+    else {
+      const value = cursor.time
+      const time = value && typeof value === 'object' ? new Timestamp(value.seconds, value.nanoseconds) : value
+      page = page.startAfter(time, cursor.id)
+    }
+  }
+  const rows = (await page.limit(pageSize + 1).get()).docs
+  const visible = rows.slice(0, pageSize)
+  const last = visible.at(-1)
+  const time = last?.get('submittedAt')
+  const nextCursor = rows.length > pageSize && last
+    ? { id: last.id, time: time instanceof Timestamp ? { seconds: time.seconds, nanoseconds: time.nanoseconds } : time ?? null }
+    : null
+  // Firestore omits records missing the ordered field. Offer those older formats on demand.
+  const matching = scope === 'legacy' ? visible.filter(doc =>
+    doc.get('status') !== 'draft' && (doc.get('status') !== 'submitted' || doc.get('submittedAt') === undefined)) : visible
+  return { orders: matching.map(normalizeOrderForResponse), nextCursor }
 })
 
 export const createShopOrderRecordCallable = onCall(async (request) => {
@@ -340,6 +381,7 @@ export const updateShopOrderRecordCallable = onCall(async (request) => {
       updatedByUserId: user.uid,
     }
 
+    if (order.status !== 'draft' && order.status !== 'submitted') payload.status = 'draft'
     if ('deliveryDate' in request.data) {
       payload.deliveryDate = textOrNull(request.data?.deliveryDate)
     }

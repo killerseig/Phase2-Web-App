@@ -91,6 +91,10 @@ const {
 
 const {
   orders,
+  historyStage,
+  historyLoading,
+  loadOrderHistory,
+  rememberSubmittedOrder,
   ordersError,
   ordersLoading,
   replaceOrderLocally,
@@ -232,6 +236,7 @@ const {
   openSubmitConfirm,
   orderMetaForm,
   requestDeleteDraftOrder,
+  rememberSubmittedOrder,
   saveOrderMetaImmediately,
   selectedOrder,
   selectedOrderId,
@@ -410,6 +415,9 @@ onBeforeUnmount(() => { invalidateNavigation(); window.removeEventListener('befo
         :orders="orders"
         :orders-count="orders.length"
         :orders-loading="ordersLoading"
+        :history-stage="historyStage"
+        :history-loading="historyLoading"
+        @load-history="loadOrderHistory"
         :selected-order="selectedOrder"
         :selected-order-id="selectedOrderId"
         :submitted-orders-count="submittedOrders.length"

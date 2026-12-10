@@ -377,7 +377,7 @@ function getVisibleUsers() {
   return sortUsers(users)
 }
 
-function getShopOrdersForJob(jobId: string) {
+export function getShopOrdersForJob(jobId: string) {
   return sortShopOrders(requireState().shopOrders.filter((order) => order.jobId === jobId))
 }
 
