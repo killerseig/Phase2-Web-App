@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -6,14 +6,14 @@ import {
 } from '@/features/timecards/exportViewHelpers'
 import { useTimecardExportArchiveCards } from '@/features/timecards/useTimecardExportArchiveCards'
 import { createWorkbookLines } from '@/features/timecards/workbook'
-import { subscribeTimecardCards } from '@/services/timecards'
+import { loadArchiveWeekCards } from '@/services/timecards'
 import type { JobRecord, TimecardCardRecord, TimecardWeekRecord } from '@/types/domain'
 
 vi.mock('@/services/timecards', () => ({
-  subscribeTimecardCards: vi.fn(),
+  loadArchiveWeekCards: vi.fn(),
 }))
 
-const subscribeTimecardCardsMock = vi.mocked(subscribeTimecardCards)
+const loadArchiveWeekCardsMock = vi.mocked(loadArchiveWeekCards)
 
 type CardsUpdateHandler = (cards: TimecardCardRecord[]) => void
 type CardsErrorHandler = (error: unknown) => void
@@ -104,7 +104,7 @@ function mountArchiveCards(options: {
   const updateByWeekId = new Map<string, CardsUpdateHandler>()
   const errorByWeekId = new Map<string, CardsErrorHandler>()
 
-  subscribeTimecardCardsMock.mockImplementation((weekId, _weekStartDate, _burden, onUpdate, onSubscribeError) => {
+  loadArchiveWeekCardsMock.mockImplementation((weekId, _weekStartDate, _burden, onUpdate, onSubscribeError) => {
     const stop = vi.fn()
     stopByWeekId.set(weekId, stop)
     updateByWeekId.set(weekId, onUpdate)
@@ -139,10 +139,21 @@ function mountArchiveCards(options: {
 describe('useTimecardExportArchiveCards', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    subscribeTimecardCardsMock.mockReset()
+    loadArchiveWeekCardsMock.mockReset()
   })
 
-  it('subscribes to filtered weeks with job burden and decorates loaded archive cards', () => {
+  it('reloads only the changed week when an existing archive filter stays open', async () => {
+    const weeks = [makeWeek({ id: 'a' }), makeWeek({ id: 'b' })]
+    const { state, filteredWeeks } = mountArchiveCards({ filteredWeeks: weeks })
+    state.syncCardsForFilteredWeeks()
+    expect(loadArchiveWeekCardsMock).toHaveBeenCalledTimes(2)
+    filteredWeeks.value = [weeks[0]!, { ...weeks[1]!, updatedAt: '2026-12-10T17:00:00Z' }]
+    await nextTick()
+    expect(loadArchiveWeekCardsMock).toHaveBeenCalledTimes(3)
+    expect(loadArchiveWeekCardsMock.mock.lastCall?.[0]).toBe('b')
+  })
+
+  it('loads filtered weeks with job burden and decorates loaded archive cards', () => {
     const {
       onCardsChanged,
       state,
@@ -151,7 +162,7 @@ describe('useTimecardExportArchiveCards', () => {
 
     state.syncCardsForFilteredWeeks()
 
-    expect(subscribeTimecardCardsMock).toHaveBeenCalledWith(
+    expect(loadArchiveWeekCardsMock).toHaveBeenCalledWith(
       'week-1',
       '2026-06-14',
       0.45,
@@ -186,7 +197,7 @@ describe('useTimecardExportArchiveCards', () => {
     const filteredWeeks = ref<TimecardWeekRecord[]>([makeWeek()])
     const lateCardsChanged = vi.fn()
     const updateByWeekId = new Map<string, CardsUpdateHandler>()
-    subscribeTimecardCardsMock.mockImplementation((weekId, _weekStartDate, _burden, onUpdate) => {
+    loadArchiveWeekCardsMock.mockImplementation((weekId, _weekStartDate, _burden, onUpdate) => {
       updateByWeekId.set(weekId, onUpdate)
       return vi.fn()
     })
@@ -239,7 +250,7 @@ describe('useTimecardExportArchiveCards', () => {
 
     expect(stopByWeekId.get('week-1')).toHaveBeenCalledTimes(1)
     expect(stopByWeekId.get('week-2')).not.toHaveBeenCalled()
-    expect(subscribeTimecardCardsMock).toHaveBeenCalledTimes(2)
+    expect(loadArchiveWeekCardsMock).toHaveBeenCalledTimes(2)
     expect(state.cards.value.map((card) => card.id)).toEqual(['card-week-2'])
 
     filteredWeeks.value = []
@@ -286,7 +297,7 @@ describe('useTimecardExportArchiveCards', () => {
     jobs.value = [makeJob({ productionBurden: 0.6 })]
     state.redecorateLoadedCards()
 
-    expect(subscribeTimecardCardsMock).toHaveBeenCalledTimes(1)
+    expect(loadArchiveWeekCardsMock).toHaveBeenCalledTimes(1)
     expect(state.cards.value[0]?.archiveBurden).toBe(0.6)
   })
 

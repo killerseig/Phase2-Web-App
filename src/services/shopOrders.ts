@@ -1,3 +1,5 @@
+import { collection, query, where } from 'firebase/firestore'
+import { subscribeWorkflowQuery, notifyWorkflowWrite } from './workflowSubscriptions'
 import type {
   DocumentData,
   Unsubscribe,
@@ -154,42 +156,6 @@ function sortOrders(orders: ShopOrderRecord[]) {
     })
 }
 
-function startCallablePollingSubscription<TRecord>(
-  fetchRecords: () => Promise<TRecord[]>,
-  onUpdate: (records: TRecord[]) => void,
-  onError?: (error: unknown) => void,
-): Unsubscribe {
-  let cancelled = false
-  let timerId: ReturnType<typeof setTimeout> | null = null
-
-  async function refresh() {
-    try {
-      const records = await fetchRecords()
-      if (!cancelled) {
-        onUpdate(records)
-      }
-    } catch (error) {
-      if (!cancelled) {
-        onError?.(error)
-      }
-    } finally {
-      if (!cancelled) {
-        timerId = setTimeout(refresh, 3000)
-      }
-    }
-  }
-
-  void refresh()
-
-  return () => {
-    cancelled = true
-    if (timerId) {
-      clearTimeout(timerId)
-      timerId = null
-    }
-  }
-}
-
 async function fetchShopOrdersViaCallable(jobId: string) {
   const { functions } = requireFirebaseServices()
   const callable = httpsCallable<{ jobId: string }, ListShopOrdersResponse>(
@@ -209,7 +175,11 @@ export function subscribeShopOrders(
     return subscribeE2EShopOrders(jobId, onUpdate)
   }
 
-  return startCallablePollingSubscription(
+  const { db } = requireFirebaseServices()
+  return subscribeWorkflowQuery(
+    'shopOrders',
+    query(collection(db, 'shopOrders'), where('jobId', '==', jobId)),
+    (docs) => sortOrders(docs.map((doc) => normalizeShopOrder(doc.id, doc.data()))),
     () => fetchShopOrdersViaCallable(jobId),
     onUpdate,
     onError,
@@ -234,6 +204,7 @@ export async function createShopOrderRecord(input: CreateShopOrderInput): Promis
       throw new Error('Shop order did not return an id.')
     }
 
+    notifyWorkflowWrite('shopOrders')
     return id
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to create shop order.'))
@@ -272,6 +243,7 @@ export async function updateShopOrderRecord(
       ...('status' in input && input.status ? { status: input.status } : {}),
       ...(actor ? { actor } : {}),
     })
+    notifyWorkflowWrite('shopOrders')
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to update shop order.'))
   }
@@ -290,6 +262,7 @@ export async function deleteShopOrderRecord(orderId: string): Promise<void> {
       'deleteShopOrderRecordCallable',
     )
     await callable({ orderId })
+    notifyWorkflowWrite('shopOrders')
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to delete shop order.'))
   }

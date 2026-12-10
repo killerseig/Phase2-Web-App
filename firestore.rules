@@ -173,35 +173,30 @@ service cloud.firestore {
              ]);
     }
 
-    function foremanCanWorkWeek(weekData) {
-      return canUseTimecards() && hasJobWriteAccess(weekData.jobId);
-    }
-
-    function foremanCanReadWeekHeader(weekData) {
-      return canUseTimecards() && (hasJobWriteAccess(weekData.jobId) || isForemanAssigned(weekData.jobId));
-    }
-
-    function projectManagerCanReadSubmittedWeek(weekData) {
-      return isProjectManager() &&
-             weekData.status == 'submitted' &&
-             isForemanAssigned(weekData.jobId);
-    }
-
-    function canReadTimecardWeekHeader(weekData) {
-      return activeAppUser() && (
-        canUseTimecardExport() ||
-        foremanCanWorkWeek(weekData) ||
-        foremanCanReadWeekHeader(weekData) ||
-        projectManagerCanReadSubmittedWeek(weekData)
+    // Evaluate the profile once so a scoped query stays within Firestore's rule expression limit.
+    function canReadTimecardWeek(weekData) {
+      let profile = userDoc().data;
+      let role = profile.get('role', 'none');
+      let shop = role in ['shop-foreman', 'shop_foreman', 'shop foreman', 'shopForeman', 'Shop Foreman'];
+      let manager = role in ['project-manager', 'project_manager', 'project manager', 'projectManager', 'Project Manager'];
+      return signedIn() && profile.get('active', true) == true && (
+        role in ['admin', 'Admin', 'payroll', 'Payroll'] ||
+        ((shop || role in ['foreman', 'Foreman'] || (manager && weekData.status == 'submitted')) &&
+         assignedTimecardJob(weekData.jobId, profile, shop))
       );
     }
 
-    function canReadTimecardWeekCards(weekData) {
-      return activeAppUser() && (
-        canUseTimecardExport() ||
-        foremanCanWorkWeek(weekData) ||
-        projectManagerCanReadSubmittedWeek(weekData)
-      );
+    function assignedTimecardJob(jobId, profile, shop) {
+      let jobs = profile.get('assignedJobIds', []);
+      return (jobs is list && jobId in jobs) || assignedOnTimecardJob(jobDoc(jobId).data, shop);
+    }
+
+    function assignedOnTimecardJob(job, shop) {
+      let assigned = job.get('assignedForemanIds', []);
+      return (assigned is list && request.auth.uid in assigned) ||
+             (shop && (job.get('code', '') in ['736', 736] ||
+                       job.get('number', '') in ['736', 736] ||
+                       job.get('name', '') in ['Shop', 'shop']));
     }
 
     function canCreateTimecardWeek(weekData) {
@@ -311,13 +306,13 @@ service cloud.firestore {
     }
 
     match /timecardWeeks/{weekId} {
-      allow get: if canReadTimecardWeekHeader(resource.data);
-      allow list: if canReadTimecardWeekHeader(resource.data);
+      allow get: if canReadTimecardWeek(resource.data);
+      allow list: if canReadTimecardWeek(resource.data);
       allow write: if false;
 
       match /cards/{cardId} {
         allow read: if timecardWeekExists(weekId) &&
-                       canReadTimecardWeekCards(timecardWeekDoc(weekId).data);
+                       canReadTimecardWeek(timecardWeekDoc(weekId).data);
         allow write: if false;
       }
     }
