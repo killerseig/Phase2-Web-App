@@ -41,7 +41,7 @@ test.describe('daily log submit workflows', () => {
     await fillRequiredDailyLogFields(page)
     await page.getByRole('button', { name: 'Submit Daily Log' }).click()
 
-    await expect(page.getByText('Daily log submitted and emailed.')).toBeVisible()
+    await expect(page.getByText('Daily log submitted. Email queued.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Submit Daily Log' })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Delete Draft' })).toHaveCount(0)
     await expect(page.getByText('Status: Submitted')).toBeVisible()
@@ -136,7 +136,7 @@ test.describe('daily log submit workflows', () => {
     await fillRequiredDailyLogFields(page)
     await page.getByRole('button', { name: 'Submit Daily Log' }).click()
 
-    await expect(page.getByText('Daily log submitted and emailed.')).toBeVisible()
+    await expect(page.getByText('Daily log submitted. Email queued.')).toBeVisible()
     await expect(page.getByTestId('dailylog-weeklySchedule')).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Delete Draft' })).toHaveCount(0)
     await expect(page.getByTestId('dailylog-history-daily-log-1')).toContainText('Submitted #1')

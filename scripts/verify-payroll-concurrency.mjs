@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 
 assert.equal(process.env.GCLOUD_PROJECT, 'demo-phase2-security')
 assert.match(process.env.FIRESTORE_EMULATOR_HOST || '', /^(127\.0\.0\.1|localhost):\d+$/)
+process.env.EMAIL_ENABLED = 'false'
 const require = createRequire(import.meta.url)
 const { db } = require('../functions/lib/runtime.js')
 const { ensureTimecardWeekRecord, createTimecardCardRecord, updateTimecardCardRecord } =
@@ -63,6 +64,25 @@ try {
   const edits = await Promise.allSettled([save(0, { ...saved, notes: 'A' }, next.editVersion), save(1, { ...saved, notes: 'B' }, next.editVersion)])
   assert.equal(edits.filter(r => r.status === 'fulfilled').length, 1)
   assert.match(edits.find(r => r.status === 'rejected').reason.message, /Someone else saved/)
+  const { deleteTimecardCardRecord, submitTimecardWeekRecord } = require('../functions/lib/timecardWeekFunctions')
+  const remove = await as(0, createTimecardCardRecord, { ...creation, creationRequestId: 'remove' })
+  await Promise.all(ids.map((_, index) => as(index, deleteTimecardCardRecord, { weekId, cardId: remove.id })))
+  assert.equal((await week.get()).get('employeeCardCount'), (await week.collection('cards').get()).size)
+  await assert.rejects(as(0, submitTimecardWeekRecord, { weekId }), /missing Area and Acct/)
+  assert.equal((await week.get()).get('status'), 'draft')
+  const valid = (await ref.get()).data()
+  valid.lines[0].subsectionArea = 'A'
+  valid.lines[0].account = '10'
+  const version = await save(0, valid, valid.editVersion)
+  const missing = structuredClone(valid)
+  missing.lines[0].account = ''
+  // The competing edit either wins before validation, or sees the locked week.
+  assert.equal(process.env.EMAIL_ENABLED, 'false', 'Disable outgoing email for this fixture.')
+  const [submission, edit] = await Promise.allSettled([
+    as(0, submitTimecardWeekRecord, { weekId }), save(1, missing, version.editVersion),
+  ])
+  assert.equal([submission, edit].filter(x => x.status === 'fulfilled').length, 1)
+  assert.equal((await week.get()).get('status') === 'submitted', (await ref.get()).get('lines')[0].account === '10')
   await week.update({ status: 'submitted' })
   await assert.rejects(save(0, monday, (await ref.get()).get('editVersion')), /submitted/i)
   console.log('PASS: stale, versionless, and locked writes blocked. Reapplying Tuesday preserved Monday. Exact retry is safe.')
@@ -92,6 +112,43 @@ try {
   assert.deepEqual((await order.get()).get('items').map(item => item.quantity), [3])
   console.log('PASS: independent shop order edits merge and conflicting edits preserve the saved item.')
 
+  const { updateDailyLogRecordCallable } = require('../functions/lib/dailyLogRecordFunctions')
+  const log = db.doc('dailyLogs/' + a.id)
+  const basePayload = (await log.get()).get('payload')
+  const updateLog = data => as(0, updateDailyLogRecordCallable, { dailyLogId: a.id, ...data })
+  await updateLog({ baseFields: { safetyConcerns: '' }, payloadFields: { safetyConcerns: 'Lift inspection pending' } })
+  const payload = { ...basePayload, manpowerLines: [{ trade: 'Carpenter', count: 3, areas: 'First floor' }] }
+  await updateLog({ basePayload, payload })
+  assert.equal((await log.get()).get('payload.safetyConcerns'), 'Lift inspection pending')
+  assert.equal((await log.get()).get('payload.manpowerLines')[0].count, 3)
+  await assert.rejects(updateLog({ basePayload, payload: { ...payload, safetyConcerns: 'Stale edit' } }), /changed on another device/)
+  await assert.rejects(updateLog({ basePayload, payload, status: 'submitted' }), /changed on another device/)
+  await assert.rejects(updateLog({ payload }), /refresh this tab/)
+  const latest = (await log.get()).get('payload')
+  await updateLog({ basePayload: latest, payload: latest, status: 'submitted', submissionRequestId: 'queued' })
+  await updateLog({ basePayload: latest, payload: latest, status: 'submitted', submissionRequestId: 'queued' })
+  await as(0, updateShopOrderRecordCallable, { orderId, status: 'submitted' })
+  const { deliverFieldSubmission } = require('../functions/lib/fieldSubmissionDelivery')
+  const { queuedFieldEmailStatus } = require('../functions/lib/fieldSubmissionQueue')
+  for (const [kind, id] of [['shopOrder', orderId], ['dailyLog', a.id]]) {
+    assert.match(await queuedFieldEmailStatus(kind, id), /in progress/)
+    const key = kind + '-' + id
+    let sent = 0
+    const send = async (...args) => {
+      assert.deepEqual(args, [kind, id, jobId, ids[0]])
+      sent += 1
+      return { message: 'Synthetic delivery accepted' }
+    }
+    const attempts = await Promise.allSettled([deliverFieldSubmission(key, send), deliverFieldSubmission(key, send)])
+    assert.ok(attempts.some(attempt => attempt.status === 'fulfilled'))
+    for (const attempt of attempts) {
+      if (attempt.status === 'rejected') assert.match(attempt.reason.message, /already running/)
+    }
+    await deliverFieldSubmission(key, send)
+    assert.equal(sent, 1)
+    assert.equal(await queuedFieldEmailStatus(kind, id), 'Synthetic delivery accepted')
+  }
+  console.log('PASS: simultaneous deletion, atomic submission, cross-device draft saves and server-side delivery.')
   const { personalCurrentWeekEnd } = require('../functions/lib/personalTimecardWorkspace.js')
   const { updateEmployeeRosterRecord } = require('../functions/lib/employeeRoster.js')
   const employee = db.collection('employees').doc()
@@ -104,6 +161,14 @@ try {
   const closed = await week.collection('cards').add(card)
   await assert.rejects(as(0, updateEmployeeRosterRecord, fields), /Only payroll/)
   await db.doc('users/' + ids[1]).update({ role: 'payroll' })
+  const padded = await db.collection('employees').add({ ...fields, employeeNumber: '  legacy  ' })
+  await assert.rejects(as(1, updateEmployeeRosterRecord, { ...fields, employeeNumber: 'legacy', action: 'create' }), /already exists/)
+  assert.equal((await padded.get()).get('employeeNumber'), '  legacy  ')
+  const fresh = { ...fields, employeeNumber: randomUUID() }
+  const creates = await Promise.allSettled([as(1, updateEmployeeRosterRecord, { ...fresh, action: 'create' }), as(1, updateEmployeeRosterRecord, { ...fresh, action: 'create' })])
+  assert.equal(creates.filter(r => r.status === 'fulfilled').length, 1)
+  assert.match(creates.find(r => r.status === 'rejected').reason.message, /already exists/)
+  await assert.rejects(as(1, updateEmployeeRosterRecord, fresh), /already exists/)
   await as(1, updateEmployeeRosterRecord, fields)
   assert.equal((await employee.get()).get('occupation'), 'New trade')
   const updated = await open.get()

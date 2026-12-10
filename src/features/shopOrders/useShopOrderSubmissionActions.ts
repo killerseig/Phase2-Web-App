@@ -1,7 +1,6 @@
 import { getDeliveryDateValidationMessage } from '@/features/shopOrders/viewHelpers'
 import {
   deleteShopOrderRecord,
-  sendShopOrderSubmissionEmail,
   updateShopOrderRecord,
   type ShopOrderActor,
 } from '@/services/shopOrders'
@@ -103,15 +102,9 @@ export function useShopOrderSubmissionActions({
 
     try {
       const submittedOrderId = selectedOrder.value.id
-      const submittedJobId = selectedOrder.value.jobId
 
       await updateShopOrderRecord(submittedOrderId, { status: 'submitted' }, getActor())
-      setActionInfo('Shop order submitted.')
-      try {
-        await sendShopOrderSubmissionEmail(submittedJobId, submittedOrderId)
-      } catch (emailError) {
-        setActionError(normalizeError(emailError, 'Shop order was submitted, but the email could not be sent.'))
-      }
+      setActionInfo('Shop order submitted. Email queued.')
       closeSubmitConfirm()
     } catch (error) {
       setActionError(normalizeError(error, 'Failed to submit the shop order.'))

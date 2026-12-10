@@ -220,7 +220,7 @@ describe('useShopOrderSubmissionActions', () => {
     expect(readOnly.openSubmitConfirm).not.toHaveBeenCalled()
   })
 
-  it('submits editable orders, sends the email, closes the dialog, and clears loading state', async () => {
+  it('submits editable orders, queues the email, closes the dialog, and clears loading state', async () => {
     const { actionInfos, actions, closeSubmitConfirm, itemActionLoading } = mountSubmissionActions()
 
     await actions.confirmSubmitSelectedOrder()
@@ -230,25 +230,10 @@ describe('useShopOrderSubmissionActions', () => {
       { status: 'submitted' },
       { userId: 'user-1', displayName: 'CJ Blanchard' },
     )
-    expect(sendShopOrderSubmissionEmailMock).toHaveBeenCalledWith('job-1', 'order-1')
-    expect(actionInfos).toContain('Shop order submitted.')
+    expect(sendShopOrderSubmissionEmailMock).not.toHaveBeenCalled()
+    expect(actionInfos).toContain('Shop order submitted. Email queued.')
     expect(closeSubmitConfirm).toHaveBeenCalledTimes(1)
     expect(itemActionLoading.value).toBe(false)
-  })
-
-  it('keeps a submitted order success while reporting email failures', async () => {
-    sendShopOrderSubmissionEmailMock.mockRejectedValueOnce(new Error('Email offline'))
-    const { actionErrors, actions, closeSubmitConfirm } = mountSubmissionActions()
-
-    await actions.confirmSubmitSelectedOrder()
-
-    expect(updateShopOrderRecordMock).toHaveBeenCalledWith(
-      'order-1',
-      { status: 'submitted' },
-      { userId: 'user-1', displayName: 'CJ Blanchard' },
-    )
-    expect(actionErrors).toContain('Email offline')
-    expect(closeSubmitConfirm).toHaveBeenCalledTimes(1)
   })
 
   it('reports submit failures and closes read-only submit attempts without service work', async () => {

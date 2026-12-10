@@ -1,3 +1,4 @@
+import { queueFieldSubmission } from './fieldSubmissionQueue'
 import {
   FieldValue,
   type DocumentSnapshot,
@@ -362,6 +363,7 @@ export const updateShopOrderRecordCallable = onCall(async (request) => {
         payload.submittedAt = FieldValue.serverTimestamp()
         payload.submittedByUserId = user.uid
         payload.submittedByName = user.displayName
+        if (order.status !== 'submitted') await queueFieldSubmission(tx, 'shopOrder', orderId, jobId, user.uid)
       }
     }
 

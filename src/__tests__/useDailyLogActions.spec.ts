@@ -138,6 +138,7 @@ function mountActions(
   const setSavedPayloadSnapshot = vi.fn()
 
   const actions = useDailyLogActions({
+    lastSavedPayload: computed(() => selectedLog.value?.payload ?? form.value),
     canDeleteSelectedLog: computed(() => canDelete.value),
     canEditSelectedLog: computed(() => canEdit.value),
     clonePreparedPayload,
@@ -313,7 +314,7 @@ describe('useDailyLogActions', () => {
     expect(updateDailyLogRecordMock).not.toHaveBeenCalled()
   })
 
-  it('submits valid logs, saves the payload snapshot, and reports email success', async () => {
+  it('submits valid logs, saves the payload snapshot, and reports queued email', async () => {
     const { actionInfos, actions, form, setSavedPayloadSnapshot } = mountActions()
 
     await actions.handleSubmit()
@@ -321,34 +322,16 @@ describe('useDailyLogActions', () => {
     expect(updateDailyLogRecordMock).toHaveBeenCalledWith(
       'daily-log-1',
       {
+        basePayload: expect.any(Object),
         payload: form.value,
         status: 'submitted',
       },
       { userId: 'user-1', displayName: 'Vince Hintz' },
     )
     expect(setSavedPayloadSnapshot).toHaveBeenCalledWith(form.value)
-    expect(sendDailyLogEmailMock).toHaveBeenCalledWith('job-1', 'daily-log-1')
-    expect(actionInfos).toContain('Daily log submitted and emailed.')
+    expect(sendDailyLogEmailMock).not.toHaveBeenCalled()
+    expect(actionInfos).toContain('Daily log submitted. Email queued.')
     expect(actions.submittingLog.value).toBe(false)
-  })
-
-  it('handles skipped or failed email separately from the submitted log save', async () => {
-    sendDailyLogEmailMock.mockResolvedValueOnce('skipped: no recipients')
-    const skippedEmail = mountActions()
-
-    await skippedEmail.actions.handleSubmit()
-
-    expect(skippedEmail.actionInfos).toContain('Daily log submitted.')
-
-    sendDailyLogEmailMock.mockRejectedValueOnce(new Error('SMTP offline'))
-    const failedEmail = mountActions()
-
-    await failedEmail.actions.handleSubmit()
-
-    expect(failedEmail.actionErrors).toContain(
-      'Daily log submitted, but email failed. SMTP offline',
-    )
-    expect(updateDailyLogRecordMock).toHaveBeenCalledTimes(2)
   })
 
   it('ignores a second submit while the first submission is in progress', async () => {
@@ -365,15 +348,7 @@ describe('useDailyLogActions', () => {
     expect(updateDailyLogRecordMock).toHaveBeenCalledTimes(1)
     finish()
     await first
-    expect(sendDailyLogEmailMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not claim an email has been delivered while delivery is in progress', async () => {
-    sendDailyLogEmailMock.mockResolvedValue('Email send already in progress.')
-    const { actions, actionInfos } = mountActions()
-    await actions.handleSubmit()
-    expect(actionInfos).toContain('Daily log submitted. Email delivery is still in progress.')
-    expect(actionInfos).not.toContain('Daily log submitted and emailed.')
+    expect(sendDailyLogEmailMock).not.toHaveBeenCalled()
   })
 
   it('opens delete confirmation only for deletable selected drafts', () => {

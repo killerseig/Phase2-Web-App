@@ -26,6 +26,7 @@ interface UseDailyLogAttachmentsOptions {
   canEditSelectedLog: ReadonlyRef<boolean>
   clearActionError: () => void
   form: WritableRef<DailyLogPayload>
+  lastSavedPayload: ReadonlyRef<DailyLogPayload>
   getActor: () => DailyLogActor
   jobId: ReadonlyRef<string>
   preparePayload: (payload?: DailyLogPayload) => DailyLogPayload
@@ -39,6 +40,7 @@ export function useDailyLogAttachments({
   canEditSelectedLog,
   clearActionError,
   form,
+  lastSavedPayload,
   getActor,
   jobId,
   preparePayload,
@@ -128,12 +130,13 @@ export function useDailyLogAttachments({
         form.value.attachments = [...previousAttachments, ...attachmentsToPersist]
 
         try {
+          const payload = preparePayload(form.value)
           await updateDailyLogRecord(
             targetDailyLogId,
-            { payload: preparePayload(form.value) },
+            { payload, basePayload: lastSavedPayload.value },
             getActor(),
           )
-          setSavedPayloadSnapshot(form.value)
+          setSavedPayloadSnapshot(payload)
           pendingAttachments = []
         } catch (error) {
           form.value.attachments = previousAttachments
@@ -221,16 +224,16 @@ export function useDailyLogAttachments({
     clearActionError()
 
     try {
-      await deleteDailyLogAttachment(path, targetAttachment?.thumbnailPath)
-      form.value.attachments = form.value.attachments.filter(
-        (attachment) => attachment.path !== path,
-      )
+      const payload = preparePayload(form.value)
+      payload.attachments = payload.attachments.filter(attachment => attachment.path !== path)
       await updateDailyLogRecord(
         selectedLog.value.id,
-        { payload: preparePayload(form.value) },
+        { payload, basePayload: lastSavedPayload.value },
         getActor(),
       )
-      setSavedPayloadSnapshot(form.value)
+      form.value.attachments = form.value.attachments.filter(attachment => attachment.path !== path)
+      setSavedPayloadSnapshot(payload)
+      await deleteDailyLogAttachment(path, targetAttachment?.thumbnailPath)
       setActionInfo('Attachment removed.')
     } catch (error) {
       setActionError(normalizeError(error, 'Failed to delete the attachment.'))

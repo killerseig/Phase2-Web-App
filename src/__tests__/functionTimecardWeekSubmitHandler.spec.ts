@@ -31,7 +31,9 @@ const ownerForeman = {
 
 function makeWeekRef() {
   return {
-    update: vi.fn(async () => undefined),
+    update: vi.fn<(payload: unknown) => Promise<void>>().mockResolvedValue(undefined),
+    collection: vi.fn<() => string>().mockReturnValue('cards'),
+    firestore: { runTransaction: vi.fn() },
   }
 }
 
@@ -61,7 +63,7 @@ function makeSubmitDeps(overrides: Record<string, unknown> = {}) {
       number: '5229',
     })),
     listWeekCards: vi.fn(async () => []),
-    claimSubmittedEmailOperation: vi.fn(async () => 'claimed'),
+    submissionFields: {},
     sendSubmittedWeekEmail: vi.fn(async () => ({
       success: true,
       emailSent: true,
@@ -72,6 +74,13 @@ function makeSubmitDeps(overrides: Record<string, unknown> = {}) {
     })),
     ...overrides,
   }
+
+  weekRef.firestore.runTransaction.mockImplementation(async callback => callback({
+    get: async (ref: unknown) => ref === weekRef
+      ? { exists: true, data: () => ({ ...week, ...deps.submissionFields }) }
+      : { docs: (await deps.listWeekCards() as { id: string }[]).map(card => ({ id: card.id, data: () => card })) },
+    update: (_ref: unknown, value: unknown) => weekRef.update(value),
+  }))
 
   return {
     deps,
@@ -101,17 +110,6 @@ describe('timecard week submit handler', () => {
       emailMessage: 'Week submitted and emailed to 1 recipient.',
     })
 
-    expect(deps.claimSubmittedEmailOperation).toHaveBeenCalledWith(
-      expect.any(Object),
-      [weekRef],
-      'timecardWeekSubmittedEmail:week-1',
-      expect.objectContaining({
-        weekId: 'week-1',
-        jobId: 'job-1',
-        operation: 'submitTimecardWeekRecord',
-        operationId: 'timecardWeekSubmittedEmail:week-1',
-      }),
-    )
     expect(weekRef.update).toHaveBeenNthCalledWith(1, expect.objectContaining({
       status: 'submitted',
       submittedByUserId: 'foreman-1',
@@ -128,6 +126,7 @@ describe('timecard week submit handler', () => {
       'job-1',
       'Vince Hintz',
       'foreman@phase2co.com',
+      [],
     )
     expect(deps.buildSubmittedEmailStatusUpdate).toHaveBeenCalledWith(
       {
@@ -177,7 +176,7 @@ describe('timecard week submit handler', () => {
 
   it('short-circuits already-sent and in-progress operations before submitting the week', async () => {
     const alreadySent = makeSubmitDeps({
-      claimSubmittedEmailOperation: vi.fn(async () => 'already-sent'),
+      submissionFields: { submittedEmailOperationId: 'timecardWeekSubmittedEmail:week-1', submittedEmailSentAt: new Date() },
     })
 
     await expect(
@@ -194,7 +193,7 @@ describe('timecard week submit handler', () => {
     expect(alreadySent.deps.sendSubmittedWeekEmail).not.toHaveBeenCalled()
 
     const inProgress = makeSubmitDeps({
-      claimSubmittedEmailOperation: vi.fn(async () => 'in-progress'),
+      submissionFields: { submittedEmailOperationId: 'timecardWeekSubmittedEmail:week-1', submittedEmailInProgressAt: new Date() },
     })
 
     await expect(
@@ -233,7 +232,6 @@ describe('timecard week submit handler', () => {
       emailMessage: 'Week submitted and emailed to 1 recipient.',
     })
 
-    expect(deps.claimSubmittedEmailOperation).toHaveBeenCalled()
     expect(weekRef.update).toHaveBeenCalledWith(expect.objectContaining({
       status: 'submitted',
       updatedByUserId: 'foreman-1',
@@ -270,7 +268,6 @@ describe('timecard week submit handler', () => {
       message: 'You can only change timecard weeks for jobs assigned to you.',
     })
 
-    expect(deps.claimSubmittedEmailOperation).not.toHaveBeenCalled()
     expect(weekRef.update).not.toHaveBeenCalled()
   })
 
@@ -307,7 +304,6 @@ describe('timecard week submit handler', () => {
       },
     })
 
-    expect(deps.claimSubmittedEmailOperation).not.toHaveBeenCalled()
     expect(deps.sendSubmittedWeekEmail).not.toHaveBeenCalled()
     expect(weekRef.update).not.toHaveBeenCalled()
   })
@@ -351,7 +347,7 @@ describe('timecard week submit handler', () => {
         data: { weekId: 'week-1' },
       }, complete.deps as never),
     ).resolves.toMatchObject({ success: true })
-    expect(complete.deps.claimSubmittedEmailOperation).toHaveBeenCalledTimes(1)
+    expect(complete.deps.sendSubmittedWeekEmail).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the week submitted and records a failure result when notification sending fails', async () => {

@@ -97,6 +97,7 @@ describe('useDailyLogDraftSave', () => {
     expect(updateDailyLogRecordMock).toHaveBeenCalledWith(
       'daily-log-1',
       {
+        basePayload: expect.objectContaining({ weeklySchedule: 'Original schedule' }),
         payload: expect.objectContaining({
           weeklySchedule: 'Typed words with spaces preserved',
         }),
@@ -120,6 +121,7 @@ describe('useDailyLogDraftSave', () => {
     expect(updateDailyLogRecordMock).toHaveBeenCalledWith(
       'daily-log-1',
       {
+        baseFields: { safetyConcerns: makePayload().safetyConcerns },
         payloadFields: {
           safetyConcerns: 'User typed several words with spaces',
         },
@@ -156,6 +158,7 @@ describe('useDailyLogDraftSave', () => {
     expect(updateDailyLogRecordMock).toHaveBeenCalledWith(
       'daily-log-1',
       {
+        baseFields: { qcAreasInspected: makePayload().qcAreasInspected },
         payloadFields: {
           qcAreasInspected: 'Level 2 corridor and stairwell',
         },

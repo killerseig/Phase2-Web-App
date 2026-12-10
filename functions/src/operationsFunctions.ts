@@ -1,3 +1,4 @@
+import { queuedFieldEmailStatus } from './fieldSubmissionQueue'
 import { FieldValue, type DocumentReference } from 'firebase-admin/firestore'
 import PDFDocument from 'pdfkit'
 import { onCall } from 'firebase-functions/v2/https'
@@ -972,6 +973,7 @@ export function normalizeTimecardForEmail(tc: any) {
 export async function handleSendDailyLogEmail(
   request: CallableRequestLike,
   deps: SendDailyLogEmailDependencies = defaultSendDailyLogEmailDependencies,
+  queuedStatus?: (id: string) => Promise<string | undefined>,
 ) {
   if (!request.auth) {
     throw new Error(ERROR_MESSAGES.NOT_SIGNED_IN)
@@ -997,6 +999,8 @@ export async function handleSendDailyLogEmail(
       requestedJob,
       'Only admins or assigned field users can send daily log emails',
     )
+    const queued = await queuedStatus?.(dailyLogId)
+    if (queued) return { success: true, message: queued }
     const statusRefs = deps.dailyLogEmailStatusRefs(jobId, dailyLogId)
     const operationId = buildSubmittedEmailOperationId('dailyLogSubmittedEmail', dailyLogId)
     const operationContext = {
@@ -1144,7 +1148,7 @@ export const sendDailyLogEmail = onCall(
     memory: '512MiB',
     timeoutSeconds: 120,
   },
-  async (request) => handleSendDailyLogEmail(request),
+  async (request) => handleSendDailyLogEmail(request, undefined, id => queuedFieldEmailStatus('dailyLog', id)),
 )
 
 export function buildTimecardCsv(
@@ -2237,6 +2241,7 @@ const defaultSendShopOrderEmailDependencies: SendShopOrderEmailDependencies = {
 export async function handleSendShopOrderEmail(
   request: CallableRequestLike,
   deps: SendShopOrderEmailDependencies = defaultSendShopOrderEmailDependencies,
+  queuedStatus?: (id: string) => Promise<string | undefined>,
 ) {
   if (!request.auth) {
     throw new Error(ERROR_MESSAGES.NOT_SIGNED_IN)
@@ -2260,6 +2265,8 @@ export async function handleSendShopOrderEmail(
       requestedJob,
       'Only admins or assigned field users can send shop order emails',
     )
+    const queued = await queuedStatus?.(shopOrderId)
+    if (queued) return { success: true, message: queued }
     const statusRefs = deps.shopOrderEmailStatusRefs(jobId, shopOrderId)
     const operationId = buildSubmittedEmailOperationId('shopOrderSubmittedEmail', shopOrderId)
     const operationContext = {
@@ -2398,5 +2405,5 @@ export async function handleSendShopOrderEmail(
 }
 
 export const sendShopOrderEmail = onCall({ secrets: getGraphEmailSecrets() }, async (request) =>
-  handleSendShopOrderEmail(request),
+  handleSendShopOrderEmail(request, undefined, id => queuedFieldEmailStatus('shopOrder', id)),
 )

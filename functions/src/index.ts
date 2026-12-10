@@ -1,3 +1,4 @@
+export { deliverFieldSubmissionEmail } from './fieldSubmissionDelivery'
 export { updateEmployeeRosterRecord } from './employeeRoster'
 export { sendDailyLogEmail, sendShopOrderEmail } from './operationsFunctions'
 export { sdsWorkspace, generateSdsBook, downloadSdsFile } from './sdsFunctions'
