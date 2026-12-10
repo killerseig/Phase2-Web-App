@@ -26,7 +26,7 @@ async function load(refresh = false) {
   if (!site.value) loading.value = true
   error.value = ''
   try {
-    const published = await loadPublicSnapshot(refresh)
+    const published = await loadPublicSnapshot()
     if (!active) return
     site.value = published.site
     version.value = published.version
@@ -44,21 +44,20 @@ const description = typeof document === 'undefined' ? null : document.createElem
 const canonical = typeof document === 'undefined' ? null : document.querySelector<HTMLLinkElement>('link[rel="canonical"]') || document.createElement('link')
 if (canonical) canonical.rel = 'canonical'
 if (description) description.name = 'description'
-let refreshTimer: ReturnType<typeof setInterval> | undefined
 const refresh = () => { if (document.visibilityState === 'visible') void load(true) }
 onMounted(() => {
   if (description) document.head.appendChild(description)
   if (canonical) document.head.appendChild(canonical)
   if (!initial) void load()
-  refreshTimer = setInterval(refresh, 30000)
   window.addEventListener('focus', refresh)
+  document.addEventListener('visibilitychange', refresh)
 })
 onBeforeUnmount(() => {
   active = false
   description?.remove()
   canonical?.remove()
-  if (refreshTimer) clearInterval(refreshTimer)
   window.removeEventListener('focus', refresh)
+  document.removeEventListener('visibilitychange', refresh)
 })
 watch(page, (page) => {
   // Only the standalone public application provides this controller; editor previews do not.
@@ -67,7 +66,7 @@ watch(page, (page) => {
   if (description) description.content = page?.description || ''
   if (canonical && page) canonical.setAttribute('href', pageUrl(page.slug))
 }, { immediate: true })
-watch(() => route.fullPath, () => { if (!initial) void load() })
+watch(() => route.fullPath, refresh)
 </script>
 <template>
   <main class="public-website">

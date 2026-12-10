@@ -1,5 +1,5 @@
 import { embeddedPublicSnapshot, type PublicSnapshot } from '@/features/website/publicSnapshot'
-const lifetime = 30000
+const snapshotLifetimeMs = 15 * 60 * 1000
 let cached: PublicSnapshot | null = null, checkedAt = 0, pending: Promise<PublicSnapshot> | undefined, generation = 0
 export function clearPublicSnapshotCache() { generation++; cached = null; checkedAt = 0; pending = undefined }
 export function initialPublicSnapshot() {
@@ -18,8 +18,8 @@ function endpoint() {
   if (!/^[a-z][a-z0-9-]{4,62}$/.test(project || '')) throw new Error('Configure the published website project.')
   return `https://us-central1-${project}.cloudfunctions.net/getPublishedWebsite`
 }
-export function loadPublicSnapshot(force = false): Promise<PublicSnapshot> {
-  if (!force && cached && Date.now() - checkedAt < lifetime) return Promise.resolve(cached)
+export function loadPublicSnapshot(): Promise<PublicSnapshot> {
+  if (cached && Date.now() - checkedAt < snapshotLifetimeMs) return Promise.resolve(cached)
   if (pending) return pending
   const startedGeneration = generation
   const task = (async () => {
