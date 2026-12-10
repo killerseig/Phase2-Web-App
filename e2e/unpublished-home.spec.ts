@@ -113,6 +113,38 @@ test('unpublished redirect replaces history and preserves forgot-password naviga
   )
 })
 
+test('public reads require activity after the cached site expires', async ({ page }) => {
+  await page.clock.install()
+  const calls = await mockPublished(page, published)
+  // Hosting serves the standalone public entry point at the site root.
+  await page.route(url => url.pathname === '/', async route => {
+    const url = new URL('/public-site.html', route.request().url())
+    await route.fulfill({ response: await route.fetch({ url: url.href }) })
+  })
+  await page.goto('/')
+  await expect(page.locator('#app')).toHaveAttribute('data-public-ready', 'true')
+  await expect(page.getByRole('heading', { name: 'Published company home' })).toBeVisible()
+  const focusTab = () => page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await focusTab()
+  await page.clock.fastForward('01:00:00')
+  expect(calls()).toBe(1)
+
+  await Promise.all([
+    page.waitForResponse(response => response.url().includes('/getPublishedWebsite') &&
+      response.request().method() === 'GET'),
+    focusTab(),
+  ])
+  await focusTab()
+  await page.getByRole('navigation', { name: 'Website navigation', exact: true })
+    .getByRole('link', { name: 'Company', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Published company details' })).toBeVisible()
+  expect(calls()).toBe(2)
+  await page.clock.fastForward('00:15:00')
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Published company home' })).toBeVisible()
+  await expect.poll(calls).toBe(3)
+})
+
 test('direct login does not load or redirect through the public website', async ({ page }) => {
   const calls = await mockPublished(page, published)
   await page.goto('/login')

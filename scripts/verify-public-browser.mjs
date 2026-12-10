@@ -58,7 +58,10 @@ try {
   console.log(JSON.stringify({checkpoint:results,ready:await page.locator('#app').getAttribute('data-public-ready')}))
   await page.goBack();await page.waitForURL('**/website');await page.goForward();await page.waitForURL('**/website/company')
   if(i){assert(await page.evaluate(()=>window.__documentMarker==='same'));for(let n=0;n<4;n++){await page.locator('a[href="/website"]').first().click();await page.waitForURL('**/website');await page.locator('a[href="/website/company"]').first().click();await page.waitForURL('**/website/company');assert(await page.evaluate(()=>window.__documentMarker==='same'))}await page.setViewportSize({width:390,height:844});await page.waitForTimeout(350);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Mobile overflow');
+   const nextCheck = Date.now() + 15 * 60_000
+   await page.clock.setFixedTime(nextCheck)
    current=await generatePublicPages({...site,name:'Local changed publication'},43);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>document.title.includes('Local changed publication'))
+   await page.clock.setFixedTime(nextCheck + 15 * 60_000)
    current=null;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForURL('**/login');current=generated
   }
   assert.deepEqual(errors,[]);await context.close()
