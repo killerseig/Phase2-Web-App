@@ -76,6 +76,7 @@ export function useShopOrderPersistence({
     orderId: string,
     nextItems: ShopOrderItemRecord[],
     successMessage: string,
+    originalItems?: ShopOrderItemRecord[],
   ) {
     if (!orderId) {
       setActionError('Start an order before changing items.')
@@ -86,8 +87,13 @@ export function useShopOrderPersistence({
     itemActionLoading.value = true
     setActionError('')
 
-    const sortedItems = getSortedShopOrderItems(nextItems)
+    const sortedItems = getSortedShopOrderItems(nextItems).map(item => ({ ...item }))
     const previousOrder = selectedOrder.value?.id === orderId ? selectedOrder.value : null
+    if (!previousOrder && !originalItems) {
+      itemActionLoading.value = activeMutationCount > 0
+      return false
+    }
+    const baseItems = originalItems ?? cloneSortedShopOrderItems(previousOrder)
     const persistRevision = ++itemPersistRevision
 
     if (previousOrder) {
@@ -99,9 +105,10 @@ export function useShopOrderPersistence({
 
     const endMutation = beginMutation()
 
+    const actor = getActor()
     const persistOperation = itemPersistQueue
       .catch(() => undefined)
-      .then(() => updateShopOrderRecord(orderId, { items: sortedItems }, getActor()))
+      .then(() => updateShopOrderRecord(orderId, { items: sortedItems, baseItems }, actor))
     itemPersistQueue = persistOperation
 
     try {
@@ -110,7 +117,8 @@ export function useShopOrderPersistence({
       setActionInfo(successMessage)
       return true
     } catch (error) {
-      if (previousOrder && persistRevision === itemPersistRevision) {
+      if (previousOrder && persistRevision === itemPersistRevision && selectedOrder.value?.id === orderId
+          && JSON.stringify(selectedOrder.value.items) === JSON.stringify(sortedItems)) {
         replaceOrderLocally(previousOrder)
       }
       setActionError(normalizeError(error, 'Failed to update shop order items.'))

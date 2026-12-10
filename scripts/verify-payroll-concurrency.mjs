@@ -37,7 +37,12 @@ try {
   assert.equal((await week.get()).get('employeeCardCount'), 1)
   console.log('PASS: simultaneous foremen share one week and one rollover, including legacy backfill.')
 
-  const { id: cardId } = await as(0, createTimecardCardRecord, { weekId, weekStartDate, card: seed })
+  const creation = { weekId, weekStartDate, creationRequestId: 'test-create', card: seed }
+  const [original, retry] = await Promise.all([as(0, createTimecardCardRecord, creation), as(0, createTimecardCardRecord, creation)])
+  const cardId = original.id
+  assert.equal(retry.id, cardId)
+  assert.equal((await week.get()).get('employeeCardCount'), 2)
+  assert.equal((await week.collection('cards').get()).size, 2)
   const ref = week.collection('cards').doc(cardId)
   const initial = (await ref.get()).data()
   const v0 = 'legacy-' + Math.floor(initial.updatedAt.toMillis())
@@ -71,6 +76,42 @@ try {
   const plain = await create(0)
   assert.equal((await db.doc('dailyLogs/' + plain.id).get()).get('sequenceNumber'), 10)
   console.log('PASS: distinct concurrent log numbers, legacy numbering continued, and retry returned the original log.')
+
+  const { createShopOrderRecordCallable, updateShopOrderRecordCallable } = require('../functions/lib/shopOrderRecordFunctions.js')
+  const { id: orderId } = await as(0, createShopOrderRecordCallable, { jobId })
+  const drywall = { id: 'drywall', description: 'Drywall', quantity: 1 }
+  const screws = { id: 'screws', description: 'Screws', quantity: 2 }
+  const putItems = (index, baseItems, items) => as(index, updateShopOrderRecordCallable, { orderId, baseItems, items })
+  await Promise.all([putItems(0, [], [drywall]), putItems(1, [], [screws])])
+  const order = db.doc('shopOrders/' + orderId)
+  const rows = (await order.get()).get('items')
+  assert.deepEqual(rows.map(item => item.id), ['drywall', 'screws'])
+  await putItems(0, rows, [{ ...rows[0], quantity: 3 }, rows[1]])
+  await assert.rejects(putItems(1, rows, [{ ...rows[0], quantity: 4 }, rows[1]]), /Someone else/)
+  await putItems(1, rows, [rows[0]])
+  assert.deepEqual((await order.get()).get('items').map(item => item.quantity), [3])
+  console.log('PASS: independent shop order edits merge and conflicting edits preserve the saved item.')
+
+  const { personalCurrentWeekEnd } = require('../functions/lib/personalTimecardWorkspace.js')
+  const { updateEmployeeRosterRecord } = require('../functions/lib/employeeRoster.js')
+  const employee = db.collection('employees').doc()
+  const fields = { employeeId: employee.id, firstName: 'Sample', lastName: 'Worker', employeeNumber: randomUUID(), occupation: 'New trade', active: true, isContractor: false }
+  await employee.set({ ...fields, occupation: 'Old trade' })
+  const draftWeek = db.collection('timecardWeeks').doc()
+  await draftWeek.set({ jobId, weekEndDate: personalCurrentWeekEnd(), status: 'draft' })
+  const card = { employeeId: employee.id, sourceType: 'employee', occupation: 'Old trade', notes: 'Existing hours', editVersion: 'v1' }
+  const open = await draftWeek.collection('cards').add(card)
+  const closed = await week.collection('cards').add(card)
+  await assert.rejects(as(0, updateEmployeeRosterRecord, fields), /Only payroll/)
+  await db.doc('users/' + ids[1]).update({ role: 'payroll' })
+  await as(1, updateEmployeeRosterRecord, fields)
+  assert.equal((await employee.get()).get('occupation'), 'New trade')
+  const updated = await open.get()
+  assert.equal(updated.get('occupation'), 'New trade')
+  assert.equal(updated.get('notes'), 'Existing hours')
+  assert.notEqual(updated.get('editVersion'), 'v1')
+  assert.equal((await closed.get()).get('occupation'), 'Old trade')
+  console.log('PASS: payroll roster and open linked timecard update together, preserving hours and submitted records.')
 } finally {
   await db.terminate()
 }

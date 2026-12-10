@@ -32,6 +32,7 @@ export interface ShopOrderUpdateInput {
   deliveryDate?: string | null
   comments?: string
   items?: ShopOrderItemRecord[]
+  baseItems?: ShopOrderItemRecord[]
   status?: ShopOrderStatus
 }
 
@@ -102,9 +103,9 @@ function sanitizeShopOrderItems(items: ShopOrderItemRecord[]) {
     .filter((item) => item.description.length > 0))
 }
 
-function normalizeShopOrderItem(data: Record<string, unknown>): ShopOrderItemRecord {
+function normalizeShopOrderItem(data: Record<string, unknown>, index: number): ShopOrderItemRecord {
   return {
-    id: typeof data.id === 'string' && data.id.trim().length ? data.id : makeItemId(),
+    id: typeof data.id === 'string' && data.id.trim().length ? data.id.trim() : `legacy-row-${index}`,
     sourceType: data.sourceType === 'custom' ? 'custom' : 'catalog',
     catalogItemId: toNullableText(data.catalogItemId),
     description: typeof data.description === 'string' ? data.description.trim() : '',
@@ -132,7 +133,7 @@ function normalizeShopOrder(id: string, data: DocumentData): ShopOrderRecord {
     foremanUserId: toNullableText(data.foremanUserId),
     foremanName: toNullableText(data.foremanName),
     items: sortShopOrderItems(rawItems
-      .map((item) => (item && typeof item === 'object' ? normalizeShopOrderItem(item as Record<string, unknown>) : null))
+      .map((item, index) => (item && typeof item === 'object' ? normalizeShopOrderItem(item as Record<string, unknown>, index) : null))
       .filter((item): item is ShopOrderItemRecord => item !== null && item.description.length > 0)),
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
@@ -228,6 +229,7 @@ export async function updateShopOrderRecord(
         orderId: string
         deliveryDate?: string | null
         comments?: string
+        baseItems?: ShopOrderItemRecord[]
         items?: ShopOrderItemRecord[]
         status?: ShopOrderStatus
         actor?: ShopOrderActor
@@ -239,6 +241,7 @@ export async function updateShopOrderRecord(
       orderId,
       ...('deliveryDate' in input ? { deliveryDate: input.deliveryDate } : {}),
       ...('comments' in input ? { comments: input.comments } : {}),
+      ...(input.baseItems ? { baseItems: sanitizeShopOrderItems(input.baseItems) } : {}),
       ...('items' in input && input.items ? { items: sanitizeShopOrderItems(input.items) } : {}),
       ...('status' in input && input.status ? { status: input.status } : {}),
       ...(actor ? { actor } : {}),

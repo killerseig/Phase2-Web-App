@@ -166,7 +166,7 @@ describe('useShopOrderPersistence', () => {
     expect(optimisticOrder!.items.map((item) => item.id)).toEqual(['item-a', 'item-z'])
     expect(updateShopOrderRecordMock).toHaveBeenCalledWith(
       'order-1',
-      { items: expect.arrayContaining([expect.objectContaining({ id: 'item-a' })]) },
+      { items: expect.arrayContaining([expect.objectContaining({ id: 'item-a' })]), baseItems: expect.any(Array) },
       { userId: 'user-1', displayName: 'CJ Blanchard' },
     )
     expect(actionInfos).toContain('Items saved.')

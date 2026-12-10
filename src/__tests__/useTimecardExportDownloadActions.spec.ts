@@ -90,6 +90,7 @@ function makePrintWindow() {
 }
 
 function mountDownloadActions(options: {
+  isExportReady?: () => boolean
   cards?: TimecardExportArchiveCardRecord[]
   flushPendingSaves?: () => Promise<void>
   onResolvePrintHref?: (exportId: string) => string
@@ -105,6 +106,7 @@ function mountDownloadActions(options: {
   const setPageInfo = vi.fn()
 
   const actions = useTimecardExportDownloadActions({
+    isExportReady: options.isExportReady ?? (() => true),
     buildCsvExportFilename,
     buildPdfExportSubtitle,
     flushPendingSaves,
@@ -139,6 +141,18 @@ describe('useTimecardExportDownloadActions', () => {
       csvText: 'Employee Name,Hours\r\nBlanchard,8',
       detailRowCount: 1,
     })
+  })
+
+  it('blocks both exports when a selected week fails, including during save', async () => {
+    let ready = false
+    const actions = mountDownloadActions({ isExportReady: () => ready, flushPendingSaves: async () => { ready = false } })
+    await actions.handlePdfExport()
+    ready = true
+    await actions.handleCsvExport()
+    expect(saveTimecardPdfExportPayloadMock).not.toHaveBeenCalled()
+    expect(buildTimecardCsvExportMock).not.toHaveBeenCalled()
+    expect(actions.setPageErrorMessage).toHaveBeenCalled()
+    expect(actions.setPageError).toHaveBeenCalled()
   })
 
   it('shows an empty-filter message instead of opening a PDF export with no cards', async () => {

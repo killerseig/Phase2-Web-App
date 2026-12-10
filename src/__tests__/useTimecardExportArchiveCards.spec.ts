@@ -142,6 +142,19 @@ describe('useTimecardExportArchiveCards', () => {
     loadArchiveWeekCardsMock.mockReset()
   })
 
+  it('requires every selected week to succeed and retries only failed weeks', () => {
+    const h = mountArchiveCards({ filteredWeeks: [makeWeek({ id: 'a' }), makeWeek({ id: 'b' })] })
+    h.state.syncCardsForFilteredWeeks()
+    h.updateByWeekId.get('a')!([makeCard()])
+    h.errorByWeekId.get('b')!(new Error('Connection lost'))
+    expect(h.state.allWeeksReady.value).toBe(false)
+    expect(h.state.failedWeeks.has('b')).toBe(true)
+    h.state.retryFailedWeeks()
+    expect(loadArchiveWeekCardsMock.mock.calls.map(args => args[0])).toEqual(['a', 'b', 'b'])
+    h.updateByWeekId.get('b')!([])
+    expect(h.state.allWeeksReady.value).toBe(true)
+  })
+
   it('reloads only the changed week when an existing archive filter stays open', async () => {
     const weeks = [makeWeek({ id: 'a' }), makeWeek({ id: 'b' })]
     const { state, filteredWeeks } = mountArchiveCards({ filteredWeeks: weeks })

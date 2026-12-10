@@ -287,25 +287,29 @@ export function subscribeTimecardWeeks(
   )
 }
 
-export function subscribeAllTimecardWeeks(
+export function subscribeArchiveWeeks(
+  bounds: { startDate: string; endDate: string },
   onUpdate: (weeks: TimecardWeekRecord[]) => void,
   onError?: (error: unknown) => void,
 ): Unsubscribe {
-  if (isE2EActive()) {
-    return subscribeE2EAllTimecardWeeks(onUpdate)
+  const { startDate, endDate } = bounds
+  if (!startDate || !endDate) {
+    onUpdate([])
+    return () => {}
   }
-
+  if (isE2EActive()) {
+    return subscribeE2EAllTimecardWeeks(weeks => onUpdate(weeks.filter(
+      week => week.weekEndDate >= startDate && week.weekEndDate <= endDate,
+    )))
+  }
   const { db } = requireFirebaseServices()
-
-  return onSnapshot(
-    collection(db, 'timecardWeeks'),
-    (snapshot) => {
-      onUpdate(sortWeeks(snapshot.docs.map((entry) => normalizeWeek(entry.id, entry.data()))))
-    },
-    (error) => {
-      onError?.(error)
-    },
-  )
+  const weeks = collection(db, 'timecardWeeks')
+  const selected = startDate === endDate
+    ? query(weeks, where('weekEndDate', '==', startDate))
+    : query(weeks, where('weekEndDate', '>=', startDate), where('weekEndDate', '<=', endDate))
+  return onSnapshot(selected, { includeMetadataChanges: true }, snapshot => {
+    if (!snapshot.metadata.fromCache) onUpdate(sortWeeks(snapshot.docs.map(doc => normalizeWeek(doc.id, doc.data()))))
+  }, onError)
 }
 
 export function subscribeTimecardCards(
@@ -369,6 +373,25 @@ export async function ensureTimecardWeek(input: EnsureTimecardWeekInput): Promis
   }
 }
 
+const pendingCardCreates = new Map<string, string>()
+
+async function cardCreateRequest(identity: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity))
+  const key = 'timecard-create-' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+  let id = pendingCardCreates.get(key)
+  try {
+    id ??= sessionStorage.getItem(key) ?? undefined
+  } catch { /* Storage can be disabled in private browsing. */ }
+  id ??= crypto.randomUUID()
+  pendingCardCreates.set(key, id)
+  try { sessionStorage.setItem(key, id) } catch { /* The in-memory ID still protects retries. */ }
+  return { id, complete() {
+    if (pendingCardCreates.get(key) !== id) return
+    pendingCardCreates.delete(key)
+    try { sessionStorage.removeItem(key) } catch { /* Storage is optional. */ }
+  } }
+}
+
 export async function createTimecardCard(
   weekId: string,
   weekStartDate: string,
@@ -381,11 +404,14 @@ export async function createTimecardCard(
   }
 
   try {
-    const { functions } = requireFirebaseServices()
+    const { functions, auth } = requireFirebaseServices()
     const card = buildEmployeeCard(employee, getWeekEndDateFromStart(weekStartDate), sortIndex, linkedJobNumber ?? '')
+    const identity = JSON.stringify([auth.currentUser?.uid, weekId, employee.employeeId || employee, linkedJobNumber])
+    const request = await cardCreateRequest(identity)
     const callable = httpsCallable<
       {
         weekId: string
+        creationRequestId: string
         weekStartDate: string
         card: Record<string, unknown>
       },
@@ -393,6 +419,7 @@ export async function createTimecardCard(
     >(functions, 'createTimecardCardRecord')
 
     const result = await callable({
+      creationRequestId: request.id,
       weekId,
       weekStartDate,
       card: sanitizeTimecardCardPayload(card, weekStartDate, DEFAULT_TIMECARD_BURDEN, { includeUpdatedAt: false }),
@@ -403,6 +430,7 @@ export async function createTimecardCard(
       throw new Error('Timecard card did not return an id.')
     }
 
+    request.complete()
     notifyWorkflowWrite('timecards')
     return cardId
   } catch (error) {

@@ -4,6 +4,7 @@ import { saveTimecardPdfExportPayload, transferTimecardPdfExport } from '@/featu
 import type { ReadonlyRef } from '@/types/reactivity'
 
 interface UseTimecardExportDownloadActionsOptions {
+  isExportReady: () => boolean
   buildCsvExportFilename: () => string
   buildPdfExportSubtitle: () => string
   flushPendingSaves: () => Promise<void>
@@ -16,6 +17,7 @@ interface UseTimecardExportDownloadActionsOptions {
 }
 
 export function useTimecardExportDownloadActions({
+  isExportReady,
   buildCsvExportFilename,
   buildPdfExportSubtitle,
   flushPendingSaves,
@@ -26,7 +28,14 @@ export function useTimecardExportDownloadActions({
   setPageErrorMessage,
   setPageInfo,
 }: UseTimecardExportDownloadActionsOptions) {
+  const incompleteMessage = 'Wait for every selected payroll week to load before exporting.'
+  function canStartExport() {
+    if (isExportReady()) return true
+    setPageErrorMessage(incompleteMessage)
+    return false
+  }
   async function handlePdfExport() {
+    if (!canStartExport()) return
     if (!orderedCards.value.length) {
       setPageInfo('No timecards match the current filters.')
       return
@@ -45,6 +54,7 @@ export function useTimecardExportDownloadActions({
 
     try {
       await flushPendingSaves()
+      if (!isExportReady()) throw new Error(incompleteMessage)
 
       const exportId = saveTimecardPdfExportPayload({
         title: 'Timecard Export',
@@ -74,6 +84,7 @@ export function useTimecardExportDownloadActions({
   }
 
   async function handleCsvExport() {
+    if (!canStartExport()) return
     if (!orderedCards.value.length) {
       setPageInfo('No timecards match the current filters.')
       return
@@ -83,6 +94,7 @@ export function useTimecardExportDownloadActions({
 
     try {
       await flushPendingSaves()
+      if (!isExportReady()) throw new Error(incompleteMessage)
 
       const exportResult = buildTimecardCsvExport(orderedCards.value)
       if (!exportResult.detailRowCount) {
