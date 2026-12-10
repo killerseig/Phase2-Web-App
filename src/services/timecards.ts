@@ -112,8 +112,11 @@ export function normalizeTimecardCardData(
   weekStartDate: string,
   burden = DEFAULT_TIMECARD_BURDEN,
 ): TimecardCardRecord {
+  const timestamp = data.updatedAt
+  const millis = typeof timestamp?.toMillis === 'function' ? Math.floor(timestamp.toMillis()) : Date.parse(timestamp)
   const normalized: TimecardCardRecord = {
     id,
+    editVersion: data.editVersion || `legacy-${Number.isFinite(millis) ? millis : 0}`,
     sourceType: data.sourceType === 'custom' ? 'custom' : 'employee',
     employeeId: toNullableText(data.employeeId),
     firstName: typeof data.firstName === 'string' ? data.firstName : '',
@@ -434,18 +437,21 @@ export async function updateTimecardCard(
       {
         weekId: string
         cardId: string
+        expectedVersion: string
         weekStartDate: string
         card: Record<string, unknown>
       },
-      { success: boolean }
+      { success: boolean; editVersion: string }
     >(functions, 'updateTimecardCardRecord')
 
-    await callable({
+    const result = await callable({
       weekId,
       cardId,
+      expectedVersion: card.editVersion || 'legacy-0',
       weekStartDate,
       card: sanitizeTimecardCardPayload(card, weekStartDate, burden, { includeUpdatedAt: false }),
     })
+    if (result.data.editVersion) card.editVersion = result.data.editVersion
     notifyWorkflowWrite('timecards')
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to save the timecard card.'))

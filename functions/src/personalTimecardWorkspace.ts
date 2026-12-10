@@ -255,6 +255,7 @@ export async function handlePersonalTimecard(
         notes: merged.notes,
         totals: merged.totals,
         updatedAt: FieldValue.serverTimestamp(),
+        editVersion: `personal-${uid}-${requestId}-${hash}`,
         lastPersonalSave: { uid, requestId, hash },
       }
     const cardRef =

@@ -11,7 +11,8 @@ import { useAuthStore } from '@/stores/auth'
 import brandLogo from '@/assets/images/phase2-logo.png'
 import '@/styles/brand-workspace.css'
 
-defineProps<{ contained?: boolean; compact?: boolean }>()
+const props = defineProps<{ contained?: boolean; compact?: boolean; beforeSignOut?: () => boolean | Promise<boolean> }>()
+const signOutBusy = ref(false)
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -47,9 +48,16 @@ function closeMobileNav() {
 }
 
 async function handleSignOut() {
-  closeMobileNav()
-  await auth.signOut()
-  await router.push('/login')
+  if (signOutBusy.value) return
+  signOutBusy.value = true
+  try {
+    if (props.beforeSignOut && !(await props.beforeSignOut())) return
+    closeMobileNav()
+    await auth.signOut()
+    await router.push('/login')
+  } finally {
+    signOutBusy.value = false
+  }
 }
 
 watch(

@@ -152,6 +152,7 @@ export interface TimecardCardTotalsRecord {
 }
 
 export interface TimecardCardRecord {
+  editVersion?: string
   id: string
   sourceType: TimecardCardSourceType | string
   employeeId: string | null

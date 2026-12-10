@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import {
   FieldValue,
   type DocumentSnapshot,
+  type Transaction,
   type QueryDocumentSnapshot,
 } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
@@ -310,12 +312,11 @@ function assertCanWriteExistingDailyLog(
   throw new HttpsError('permission-denied', 'You are not assigned to this job.')
 }
 
-async function getNextSequenceNumber(jobId: string, logDate: string) {
-  const snapshot = await db
-    .collection('dailyLogs')
+async function firstAvailableSequenceNumber(tx: Transaction, jobId: string, logDate: string) {
+  const snapshot = await tx.get(db.collection('dailyLogs')
     .where('jobId', '==', jobId)
     .where('logDate', '==', logDate)
-    .get()
+    .select('sequenceNumber'))
 
   const maxExisting = snapshot.docs.reduce((maxValue, entry) => {
     const parsed = Number(entry.data()?.sequenceNumber)
@@ -438,14 +439,21 @@ export const createDailyLogRecordCallable = onCall(async (request) => {
   const jobDetails = await getJobDetails(jobId)
   assertCanWriteJob(user, jobId, jobDetails, 'create')
 
-  const sequenceNumber = await getNextSequenceNumber(jobId, logDate)
-  const created = db.collection('dailyLogs').doc()
-  await created.set({
+  const key = createHash('sha256').update(JSON.stringify([jobId, logDate])).digest('hex')
+  const counter = db.collection('dailyLogCounters').doc(key)
+  const requestId = text(request.data?.creationRequestId)
+  if (requestId && !/^[a-zA-Z0-9-]{1,128}$/.test(requestId)) {
+    throw new HttpsError('invalid-argument', 'Invalid draft creation request ID.')
+  }
+  const logs = db.collection('dailyLogs')
+  const created = requestId
+    ? logs.doc(createHash('sha256').update(JSON.stringify([user.uid, jobId, logDate, requestId])).digest('hex'))
+    : logs.doc()
+  const draft = {
     jobId,
     jobCode: textOrNull(request.data?.jobCode),
     jobName: textOrNull(request.data?.jobName),
     logDate,
-    sequenceNumber,
     status: 'draft',
     foremanUserId: request.auth.uid,
     foremanName: user.displayName,
@@ -457,6 +465,13 @@ export const createDailyLogRecordCallable = onCall(async (request) => {
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
     submittedAt: null,
+  }
+  await db.runTransaction(async (tx) => {
+    if (requestId && (await tx.get(created)).exists) return
+    const last = await tx.get(counter)
+    const sequenceNumber = last.exists ? last.get('lastNumber') + 1 : await firstAvailableSequenceNumber(tx, jobId, logDate)
+    tx.set(counter, { lastNumber: sequenceNumber })
+    tx.create(created, { ...draft, sequenceNumber })
   })
 
   return { id: created.id }
