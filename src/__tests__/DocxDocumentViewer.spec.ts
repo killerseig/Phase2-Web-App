@@ -2,7 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { renderDocxPages, docxFrame, type DocxPages } from '@/features/documents/docxPreview'
 import DocxDocumentViewer from '@/components/dashboard/DocxDocumentViewer.vue'
-vi.mock('@/features/documents/docxPreview', () => ({ renderDocxPages: vi.fn(), docxFrame: vi.fn(() => '<html><body>Safe document pages</body></html>') }))
+vi.mock('@/features/documents/docxPreview', () => ({ renderDocxPages: vi.fn<typeof import("@/features/documents/docxPreview")["renderDocxPages"]>(), docxFrame: vi.fn<typeof import("@/features/documents/docxPreview")["docxFrame"]>(() => '<html><body>Safe document pages</body></html>') }))
 const page: DocxPages = { markup: '<section>Pages</section>', styles: '', pageCount: 2, pageWidth: 816, empty: false, omittedExternalContent: false }
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }) })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })

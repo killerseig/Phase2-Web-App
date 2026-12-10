@@ -25,8 +25,8 @@ function makeNode(overrides: Partial<ShopCatalogTreeNode> = {}): ShopCatalogTree
 
 describe('ShopCatalogContextMenu', () => {
   it('renders positioned actions and runs enabled callbacks only', async () => {
-    const archive = vi.fn()
-    const remove = vi.fn()
+    const archive = vi.fn<(...args: unknown[]) => unknown>()
+    const remove = vi.fn<(...args: unknown[]) => unknown>()
     const actions: ShopCatalogContextMenuAction[] = [
       { key: 'archive', label: 'Archive Folder', run: archive },
       { key: 'delete', label: 'Delete Folder', danger: true, disabled: true, run: remove },
@@ -144,7 +144,7 @@ describe('ShopCatalogTreeNodeRow', () => {
         renaming: false,
         createValue: '',
         renameValue: '',
-        setInputRef: vi.fn(),
+        setInputRef: vi.fn<(...args: unknown[]) => unknown>(),
       },
     })
     const row = wrapper.get('[data-testid="shop-catalog-category-cat-tools"]')
@@ -197,7 +197,7 @@ describe('ShopCatalogTreeNodeRow', () => {
         renaming: false,
         createValue: '',
         renameValue: '',
-        setInputRef: vi.fn(),
+        setInputRef: vi.fn<(...args: unknown[]) => unknown>(),
       },
     })
     const row = wrapper.get('[data-testid="shop-catalog-item-item-aha"]')
@@ -222,7 +222,7 @@ describe('ShopCatalogTreeNodeRow', () => {
         renaming: false,
         createValue: 'New Folder',
         renameValue: '',
-        setInputRef: vi.fn(),
+        setInputRef: vi.fn<(...args: unknown[]) => unknown>(),
       },
     })
     const renamingWrapper = mount(ShopCatalogTreeNodeRow, {
@@ -237,7 +237,7 @@ describe('ShopCatalogTreeNodeRow', () => {
         renaming: true,
         createValue: '',
         renameValue: 'Renamed Folder',
-        setInputRef: vi.fn(),
+        setInputRef: vi.fn<(...args: unknown[]) => unknown>(),
       },
     })
 

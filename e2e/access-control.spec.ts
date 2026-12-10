@@ -234,9 +234,7 @@ test.describe('route access control', () => {
     await gotoPhase2App(page, deniedRoutes[0], createJobDashboardFixture())
 
     for (const route of deniedRoutes) {
-      if (page.url() !== new URL(route, page.url()).toString()) {
-        await page.goto(route)
-      }
+      await page.goto(route)
 
       await expect(page).toHaveURL(/\/jobs$/)
       await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible()

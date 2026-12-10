@@ -8,7 +8,7 @@ export interface DirectoryEditorMobilePanelTab {
   label: string
 }
 
-interface UseDirectoryEditorPanelsOptions<TSelection, TRecordId extends TSelection> {
+interface UseDirectoryEditorPanelsOptions<TSelection> {
   createSelection: TSelection
   selectedId: WritableRef<TSelection>
   onCreateMode?: () => void
@@ -31,7 +31,7 @@ export function useDirectoryEditorPanels<TSelection, TRecordId extends TSelectio
   createSelection,
   onCreateMode,
   selectedId,
-}: UseDirectoryEditorPanelsOptions<TSelection, TRecordId>) {
+}: UseDirectoryEditorPanelsOptions<TSelection>) {
   const activeMobilePanel = ref<DirectoryEditorMobilePanel>('directory')
 
   function showMobilePanel(panel: string) {

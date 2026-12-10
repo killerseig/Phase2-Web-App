@@ -103,25 +103,25 @@ function mountWorkspaceSync(options: {
   const weekSubscriptionKey = ref(options.weekSubscriptionKey ?? 'job-1|current-user|foreman-1')
   const weeks = ref<TimecardWeekRecord[]>(options.weeks ?? [makeWeek()])
   const calls: string[] = []
-  const maybeBackfillSelectedDraftWeek = vi.fn(() => {
+  const maybeBackfillSelectedDraftWeek = vi.fn<() => void | Promise<void>>(() => {
     calls.push('backfill')
   })
-  const resetCardWorkspaceState = vi.fn(() => {
+  const resetCardWorkspaceState = vi.fn<() => void>(() => {
     calls.push('reset-card-workspace')
   })
-  const resetPageAndSaveMessages = vi.fn(() => {
+  const resetPageAndSaveMessages = vi.fn<() => void>(() => {
     calls.push('reset-page')
   })
-  const subscribeCardsForWeek = vi.fn(() => {
+  const subscribeCardsForWeek = vi.fn<() => void>(() => {
     calls.push('subscribe-cards')
   })
-  const subscribeJob = vi.fn(() => {
+  const subscribeJob = vi.fn<() => void>(() => {
     calls.push('subscribe-job')
   })
-  const subscribeWeeksForJob = vi.fn(() => {
+  const subscribeWeeksForJob = vi.fn<() => void>(() => {
     calls.push('subscribe-weeks')
   })
-  const syncSelectedCardFromVisibleCards = vi.fn((nextCards: TimecardCardRecord[]) => {
+  const syncSelectedCardFromVisibleCards = vi.fn<(cards: TimecardCardRecord[]) => void>((nextCards: TimecardCardRecord[]) => {
     calls.push(`sync-visible:${nextCards.map((card) => card.id).join(',')}`)
   })
 

@@ -10,13 +10,13 @@ import { useTimecardExportDownloadActions } from '@/features/timecards/useTimeca
 import { createWorkbookLines } from '@/features/timecards/workbook'
 
 vi.mock('@/features/timecards/csv-export', () => ({
-  buildTimecardCsvExport: vi.fn(),
-  downloadTimecardCsvExport: vi.fn(),
+  buildTimecardCsvExport: vi.fn<typeof import("@/features/timecards/csv-export")["buildTimecardCsvExport"]>(),
+  downloadTimecardCsvExport: vi.fn<typeof import("@/features/timecards/csv-export")["downloadTimecardCsvExport"]>(),
 }))
 
 vi.mock('@/features/timecards/pdf-export', () => ({
-  saveTimecardPdfExportPayload: vi.fn(),
-  transferTimecardPdfExport: vi.fn(),
+  saveTimecardPdfExportPayload: vi.fn<typeof import("@/features/timecards/pdf-export")["saveTimecardPdfExportPayload"]>(),
+  transferTimecardPdfExport: vi.fn<typeof import("@/features/timecards/pdf-export")["transferTimecardPdfExport"]>(),
 }))
 
 const buildTimecardCsvExportMock = vi.mocked(buildTimecardCsvExport)
@@ -76,7 +76,7 @@ function makeCard(overrides: Partial<TimecardExportArchiveCardRecord> = {}): Tim
 
 function makePrintWindow() {
   return {
-    close: vi.fn(),
+    close: vi.fn<(...args: unknown[]) => unknown>(),
     document: {
       body: {
         innerHTML: '',
@@ -96,14 +96,14 @@ function mountDownloadActions(options: {
   onResolvePrintHref?: (exportId: string) => string
 } = {}) {
   const orderedCards = ref<TimecardExportArchiveCardRecord[]>(options.cards ?? [makeCard()])
-  const buildCsvExportFilename = vi.fn(() => 'timecard-export-2026-06-20.csv')
-  const buildPdfExportSubtitle = vi.fn(() => '6/14/2026 - 6/20/2026 · 1 card')
-  const flushPendingSaves = vi.fn(options.flushPendingSaves ?? (async () => {}))
-  const resetPageAndSaveMessages = vi.fn()
-  const resolvePrintHref = vi.fn(options.onResolvePrintHref ?? ((exportId: string) => `/timecard-export/print?exportId=${exportId}`))
-  const setPageError = vi.fn()
-  const setPageErrorMessage = vi.fn()
-  const setPageInfo = vi.fn()
+  const buildCsvExportFilename = vi.fn<() => string>(() => 'timecard-export-2026-06-20.csv')
+  const buildPdfExportSubtitle = vi.fn<() => string>(() => '6/14/2026 - 6/20/2026 · 1 card')
+  const flushPendingSaves = vi.fn<() => Promise<void>>(options.flushPendingSaves ?? (async () => {}))
+  const resetPageAndSaveMessages = vi.fn<() => void>()
+  const resolvePrintHref = vi.fn<(exportId: string) => string>(options.onResolvePrintHref ?? ((exportId: string) => `/timecard-export/print?exportId=${exportId}`))
+  const setPageError = vi.fn<(error: unknown, fallbackMessage: string) => void>()
+  const setPageErrorMessage = vi.fn<(message: string) => void>()
+  const setPageInfo = vi.fn<(message: string) => void>()
 
   const actions = useTimecardExportDownloadActions({
     isExportReady: options.isExportReady ?? (() => true),

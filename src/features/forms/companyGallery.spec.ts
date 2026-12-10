@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import {  expect, it } from 'vitest'
 import { buildFormEmailHtml } from '../../../functions/src/formEmailRender'
 import { completedAnswers } from './completedAnswers'
 import type { FormRecord } from '../../../functions/src/formModel'

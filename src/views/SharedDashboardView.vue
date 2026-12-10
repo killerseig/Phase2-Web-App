@@ -498,7 +498,8 @@ function keydown(event: KeyboardEvent) {
     return
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault()
-    event.shiftKey ? redoChange() : undoChange()
+    if (event.shiftKey) redoChange()
+      else undoChange()
   }
 }
 function beforeUnload(event: BeforeUnloadEvent) {

@@ -127,7 +127,7 @@ describe('website rich text', () => {
         content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x'.repeat(8001) }] }],
       },
     ])
-      expect(() => validateRichText(value)).toThrow()
+      expect(() => validateRichText(value)).toThrow(/(?:Choose a valid text color\.|Enter a valid HTTPS, email, phone, or website page link\.|Keep this text under 8,000 characters\.|Unsupported rich text formatting\.)/)
     expect(() =>
       validateRichText(
         {

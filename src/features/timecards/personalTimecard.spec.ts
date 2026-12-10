@@ -93,7 +93,7 @@ describe('personal timecard boundary', () => {
   it.each([NaN, Infinity, -1, 25])('rejects invalid daily hours %s', (hours) => {
     const draft = input(make())
     draft.lines[0]!.hours[1] = hours
-    expect(() => parsePersonalTimecard(draft)).toThrow()
+    expect(() => parsePersonalTimecard(draft)).toThrow('Enter between 0 and 24 hours for each day.')
   })
   it('rejects cross-job daily totals over 24 hours', () => {
     const draft = input(make())

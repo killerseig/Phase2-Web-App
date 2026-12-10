@@ -6,7 +6,7 @@ import { ensureTimecardWeek } from '@/services/timecards'
 import type { JobRecord, TimecardCardRecord, TimecardWeekRecord } from '@/types/domain'
 
 vi.mock('@/services/timecards', () => ({
-  ensureTimecardWeek: vi.fn(),
+  ensureTimecardWeek: vi.fn<typeof import("@/services/timecards")["ensureTimecardWeek"]>(),
 }))
 
 const ensureTimecardWeekMock = vi.mocked(ensureTimecardWeek)
@@ -99,17 +99,17 @@ function mountWeekActions(options: {
   const selectedWeekId = ref<string | null>(options.selectedWeekId ?? null)
   const weeksLoading = ref(options.weeksLoading ?? false)
   const calls: string[] = []
-  const closeCreateTray = vi.fn(() => {
+  const closeCreateTray = vi.fn<() => void>(() => {
     calls.push('close')
   })
-  const flushPendingSaves = vi.fn(async () => {
+  const flushPendingSaves = vi.fn<() => Promise<void>>(async () => {
     calls.push('flush')
   })
-  const resetPageAndSaveMessages = vi.fn(() => {
+  const resetPageAndSaveMessages = vi.fn<() => void>(() => {
     calls.push('reset')
   })
-  const setPageError = vi.fn()
-  const setPageInfo = vi.fn()
+  const setPageError = vi.fn<(error: unknown, fallback: string) => void>()
+  const setPageInfo = vi.fn<(message: string) => void>()
 
   const actions = useJobTimecardWeekActions({
     cards: computed(() => cards.value),

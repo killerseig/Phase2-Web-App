@@ -11,7 +11,7 @@ import type {
 } from '@/types/domain'
 
 vi.mock('@/services/dailyLogs', () => ({
-  updateDailyLogRecord: vi.fn(),
+  updateDailyLogRecord: vi.fn<typeof import("@/services/dailyLogs")["updateDailyLogRecord"]>(),
 }))
 
 const updateDailyLogRecordMock = vi.mocked(updateDailyLogRecord)

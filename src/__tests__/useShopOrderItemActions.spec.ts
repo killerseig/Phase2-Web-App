@@ -81,13 +81,13 @@ function mountItemActions(options: {
   const categoriesById = ref(new Map(categories.map((category) => [category.id, category])))
   const { customItemForm, resetCustomItemForm: resetForm } = useShopOrderCustomItemForm()
   Object.assign(customItemForm, options.customItemForm ?? {})
-  const resetCustomItemForm = vi.fn(resetForm)
+  const resetCustomItemForm = vi.fn<() => void>(resetForm)
   const selectedOrder = ref<ShopOrderRecord | null>(
     options.selectedOrder === undefined ? makeOrder() : options.selectedOrder,
   )
   const removeItemTargetId = ref<string | null>(options.removeItemTargetId ?? null)
   const actionErrors: string[] = []
-  const closeRemoveItemConfirm = vi.fn()
+  const closeRemoveItemConfirm = vi.fn<() => void>()
   const ensureDraftOrderTarget = vi.fn<() => Promise<{ orderId: string, items: ShopOrderItemRecord[] } | null>>()
     .mockResolvedValue(options.ensureTarget === undefined
       ? { orderId: 'order-1', items: [] }

@@ -6,7 +6,7 @@ import { updateTimecardCard } from '@/services/timecards'
 import type { TimecardCardRecord, TimecardWeekRecord } from '@/types/domain'
 
 vi.mock('@/services/timecards', () => ({
-  updateTimecardCard: vi.fn(),
+  updateTimecardCard: vi.fn<typeof import("@/services/timecards")["updateTimecardCard"]>(),
 }))
 
 const updateTimecardCardMock = vi.mocked(updateTimecardCard)

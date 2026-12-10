@@ -22,7 +22,7 @@ describe('published public form links', () => {
   it('copies the canonical URL and opens that same published form in a new tab', async () => {
     vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'phase2-website')
     vi.stubEnv('VITE_PUBLIC_SITE_URL', '')
-    const writeText = vi.fn().mockResolvedValue(undefined)
+    const writeText = vi.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     const wrapper = mount(FormShareLinks, { props: { template } })
     await wrapper.get('button').trigger('click')
@@ -38,7 +38,7 @@ describe('published public form links', () => {
   it('offers the selectable URL when copying fails', async () => {
     vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'phase2-website')
     vi.stubEnv('VITE_PUBLIC_SITE_URL', '')
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('Clipboard blocked')) } })
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn<(...args: unknown[]) => Promise<unknown>>().mockRejectedValue(new Error('Clipboard blocked')) } })
     const wrapper = mount(FormShareLinks, { props: { template } })
     await wrapper.get('button').trigger('click')
     await flushPromises()
@@ -51,7 +51,7 @@ describe('published public form links', () => {
     vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'phase2-website')
     vi.stubEnv('VITE_PUBLIC_SITE_URL', '')
     let finish!: () => void
-    const writeText = vi.fn().mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
+    const writeText = vi.fn<(...args: unknown[]) => Promise<void>>().mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     const wrapper = mount(FormShareLinks, { props: { template } })
     await wrapper.get('button').trigger('click')

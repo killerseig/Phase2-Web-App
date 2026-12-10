@@ -2,8 +2,8 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import FormResponseWorkspace from './FormResponseWorkspace.vue'
-const api = vi.hoisted(() => vi.fn())
-vi.mock('@/services/forms', () => ({ formApi: api, isFormServerEnabled: () => true, isFormEmulatorEnabled: () => false, uploadFormPhoto: vi.fn() }))
+const api = vi.hoisted(() => vi.fn<(...args: Parameters<typeof import('@/services/forms').formApi>) => Promise<unknown>>())
+vi.mock('@/services/forms', () => ({ formApi: api, isFormServerEnabled: () => true, isFormEmulatorEnabled: () => false, uploadFormPhoto: vi.fn<typeof import("@/services/forms")["uploadFormPhoto"]>() }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ currentUser: { uid: 'respondent' }, rawRole: 'foreman' }) }))
 afterEach(() => { api.mockReset(); localStorage.clear() })
 const definition = { title: 'Visit', description: '', recipients: [], fields: [{ id: 'sites', kind: 'repeat', label: 'Sites', required: false, options: [], minInstances: 1, maxInstances: 3, fields: [{ id: 'notes', kind: 'text', label: 'Notes', required: false, options: [] }] }] }

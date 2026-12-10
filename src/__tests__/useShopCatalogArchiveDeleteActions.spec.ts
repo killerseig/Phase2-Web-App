@@ -13,10 +13,10 @@ import type { ShopCatalogConfirmAction } from '@/features/shopCatalog/adminViewH
 import type { ShopCatalogItemRecord, ShopCategoryRecord } from '@/types/domain'
 
 vi.mock('@/services/shopCatalog', () => ({
-  deleteShopCatalogItem: vi.fn(),
-  deleteShopCategory: vi.fn(),
-  updateShopCatalogItem: vi.fn(),
-  updateShopCategory: vi.fn(),
+  deleteShopCatalogItem: vi.fn<typeof import("@/services/shopCatalog")["deleteShopCatalogItem"]>(),
+  deleteShopCategory: vi.fn<typeof import("@/services/shopCatalog")["deleteShopCategory"]>(),
+  updateShopCatalogItem: vi.fn<typeof import("@/services/shopCatalog")["updateShopCatalogItem"]>(),
+  updateShopCategory: vi.fn<typeof import("@/services/shopCatalog")["updateShopCategory"]>(),
 }))
 
 const deleteShopCatalogItemMock = vi.mocked(deleteShopCatalogItem)
@@ -80,9 +80,9 @@ function mountArchiveDelete(options: {
   const saveLoading = ref(false)
   const selectedInspectorKey = ref('category:cat-tools')
   const showArchived = ref(options.showArchived ?? false)
-  const resetDetailMessages = vi.fn()
-  const selectFolder = vi.fn()
-  const inspectItem = vi.fn()
+  const resetDetailMessages = vi.fn<() => void>()
+  const selectFolder = vi.fn<(categoryId: string, options?: { showInspector?: boolean; }) => void>()
+  const inspectItem = vi.fn<(item: ShopCatalogItemRecord, options?: { showInspector?: boolean; }) => void>()
   const detailErrors: Array<{ error: unknown; fallbackMessage: string }> = []
   const detailErrorMessages: string[] = []
   const detailInfos: string[] = []

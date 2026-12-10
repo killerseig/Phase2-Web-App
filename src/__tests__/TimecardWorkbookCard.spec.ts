@@ -160,6 +160,20 @@ describe('TimecardWorkbookCard', () => {
     expect(wrapper.emitted('changed')).toHaveLength(2)
   })
 
+  it('sends wage and notes edits to the owning workbook', async () => {
+    const card = makeCard()
+    const wrapper = mount(TimecardWorkbookCard, {
+      props: { card, weekEndDate: '2026-06-13', onChanged: patch => Object.assign(card, patch) },
+    })
+    const wage = wrapper.get<HTMLInputElement>('[data-testid="timecard-wage-input"]')
+    await wage.setValue('47.50')
+    await wage.trigger('blur')
+    await wrapper.get('[data-testid="timecard-notes-input"]').setValue('Updated crew notes')
+    expect(card).toMatchObject({ wageRate: 47.5, notes: 'Updated crew notes' })
+    await wage.setValue('')
+    expect(card.wageRate).toBeNull()
+  })
+
   it('locks every workbook input when read-only', () => {
     const wrapper = mount(TimecardWorkbookCard, {
       props: {

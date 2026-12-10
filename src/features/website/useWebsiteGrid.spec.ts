@@ -1,3 +1,5 @@
+import type { WidgetGeometry } from './grid'
+import type { GeometryMap } from './selection'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { useWebsiteGrid } from './useWebsiteGrid'
@@ -14,7 +16,7 @@ describe('live widget alignment', () => {
       const surface = document.createElement('div')
       Object.defineProperty(surface, 'offsetWidth', { value: 1000 })
       surface.getBoundingClientRect = () => new DOMRect(0, 0, 1000 * scale, 1000 * scale)
-      const commit = vi.fn()
+      const commit = vi.fn<(id: string, layout: WidgetGeometry, type?: string, layouts?: GeometryMap, rotation?: number, heightOnly?: boolean) => void>()
       const origin = { x: 100 / 45, y: 100 / 32, w: 40 / 45, h: 40 / 32, z: 1 }
       const scope = effectScope()
       const grid = scope.run(() =>

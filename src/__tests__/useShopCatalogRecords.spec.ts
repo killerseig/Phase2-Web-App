@@ -5,8 +5,8 @@ import { subscribeShopCatalogItems, subscribeShopCategories } from '@/services/s
 import type { ShopCatalogItemRecord, ShopCategoryRecord } from '@/types/domain'
 
 vi.mock('@/services/shopCatalog', () => ({
-  subscribeShopCatalogItems: vi.fn(),
-  subscribeShopCategories: vi.fn(),
+  subscribeShopCatalogItems: vi.fn<typeof import("@/services/shopCatalog")["subscribeShopCatalogItems"]>(),
+  subscribeShopCategories: vi.fn<typeof import("@/services/shopCatalog")["subscribeShopCategories"]>(),
 }))
 
 const subscribeShopCatalogItemsMock = vi.mocked(subscribeShopCatalogItems)
@@ -49,7 +49,7 @@ function installSubscriptionMocks() {
   subscribeShopCategoriesMock.mockImplementation((onUpdate, onError) => {
     categoryUpdates.push(onUpdate)
     categoryErrors.push(onError ?? (() => undefined))
-    const unsubscribe = vi.fn()
+    const unsubscribe = vi.fn<(...args: unknown[]) => unknown>()
     categoryUnsubscribes.push(unsubscribe)
     return unsubscribe
   })
@@ -57,7 +57,7 @@ function installSubscriptionMocks() {
   subscribeShopCatalogItemsMock.mockImplementation((onUpdate, onError) => {
     itemUpdates.push(onUpdate)
     itemErrors.push(onError ?? (() => undefined))
-    const unsubscribe = vi.fn()
+    const unsubscribe = vi.fn<(...args: unknown[]) => unknown>()
     itemUnsubscribes.push(unsubscribe)
     return unsubscribe
   })

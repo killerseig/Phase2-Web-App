@@ -3,10 +3,12 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { getDocument } from 'pdfjs-dist'
 import PdfCanvasViewer from '@/components/dashboard/PdfCanvasViewer.vue'
 
-vi.mock('pdfjs-dist', () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }))
+vi.mock('pdfjs-dist', () => ({ getDocument: vi.fn<typeof import("pdfjs-dist")["getDocument"]>(), GlobalWorkerOptions: {}, PDFWorker: class { promise = Promise.resolve(); destroy() {} } }))
+vi.mock('@/features/documents/pdfRangeSource', () => ({ openPdfRangeSource: vi.fn<(...args: unknown[]) => Promise<object>>().mockResolvedValue({}) }))
 const link = 'https://us-central1-phase2-website.cloudfunctions.net/downloadSdsFile?ticket=synthetic-test'
 describe('PDF preview lifecycle', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await import('@/features/documents/pdfWorkerSession')
     vi.clearAllMocks()
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   })
@@ -14,7 +16,7 @@ describe('PDF preview lifecycle', () => {
   it('shows a recoverable error for a malformed file URL without leaving a blank viewer', async () => {
     const wrapper = mount(PdfCanvasViewer, { props: { url: 'invalid URL' } })
     await flushPromises()
-    expect(wrapper.get('[role=alert]').text()).toContain('could not be loaded')
+    expect(wrapper.get('[role=alert]').text()).toContain('Invalid URL')
     expect(wrapper.find('[role=status]').exists()).toBe(false)
     expect(getDocument).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -23,33 +25,33 @@ describe('PDF preview lifecycle', () => {
     vi.mocked(getDocument).mockImplementationOnce(() => { throw Error('Worker startup failed') })
     const wrapper = mount(PdfCanvasViewer, { props: { url: link } })
     await flushPromises()
-    expect(wrapper.get('[role=alert]').text()).toContain('Reload the preview')
+    expect(wrapper.get('[role=alert]').text()).toContain('Worker startup failed')
     expect(wrapper.find('[role=status]').exists()).toBe(false)
     wrapper.unmount()
   })
   it('renders a loaded page then clears it on file change and exposes a failed request', async () => {
-    const destroy = vi.fn().mockResolvedValue(undefined)
-    const page = { getViewport: ({ scale }: { scale: number }) => ({ width: 200 * scale, height: 300 * scale }), cleanup: vi.fn(), render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }) }
-    vi.mocked(getDocument).mockReturnValueOnce({ promise: Promise.resolve({ numPages: 2, getPage: vi.fn().mockResolvedValue(page) }), destroy } as unknown as ReturnType<typeof getDocument>)
+    const destroy = vi.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined)
+    const page = { getViewport: ({ scale }: { scale: number }) => ({ width: 200 * scale, height: 300 * scale }), cleanup: vi.fn<(...args: unknown[]) => unknown>(), render: () => ({ promise: Promise.resolve(), cancel: vi.fn<(...args: unknown[]) => unknown>() }) }
+    vi.mocked(getDocument).mockReturnValueOnce({ promise: Promise.resolve({ getDownloadInfo: () => new Promise(() => {}), numPages: 2, getPage: vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(page) }), destroy } as unknown as ReturnType<typeof getDocument>)
     const wrapper = mount(PdfCanvasViewer, { props: { url: link } })
     await flushPromises()
     expect(wrapper.get('canvas').attributes('aria-label')).toBe('PDF page 1 of 2')
     expect(getDocument).toHaveBeenCalledWith(expect.objectContaining({ url: '/sds-file?ticket=synthetic-test' }))
-    vi.mocked(getDocument).mockReturnValueOnce({ promise: Promise.reject(Error('Forbidden')), destroy: vi.fn().mockResolvedValue(undefined) } as unknown as ReturnType<typeof getDocument>)
+    vi.mocked(getDocument).mockReturnValueOnce({ promise: Promise.reject(Error('Forbidden')), destroy: vi.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined) } as unknown as ReturnType<typeof getDocument>)
     await wrapper.setProps({ url: link + '-expired' })
     await flushPromises()
     expect(destroy).toHaveBeenCalled()
     expect(wrapper.find('canvas').exists()).toBe(false)
-    expect(wrapper.get('[role=alert]').text()).toContain('could not be loaded')
+    expect(wrapper.get('[role=alert]').text()).toContain('Forbidden')
     wrapper.unmount()
   })
   it('keeps a 387-page book lazy, supports distant jumps and releases old pages', async () => {
-    const cleanup = vi.fn(), getPage = vi.fn().mockImplementation(async () => ({
+    const cleanup = vi.fn<(...args: unknown[]) => unknown>(), getPage = vi.fn<(...args: unknown[]) => unknown>().mockImplementation(async () => ({
       getViewport: ({ scale }: { scale: number }) => ({ width: 612 * scale, height: 792 * scale }),
-      render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }), cleanup,
+      render: () => ({ promise: Promise.resolve(), cancel: vi.fn<(...args: unknown[]) => unknown>() }), cleanup,
     }))
-    const destroy = vi.fn().mockResolvedValue(undefined)
-    vi.mocked(getDocument).mockReturnValueOnce({ promise: Promise.resolve({ numPages: 387, getPage }), destroy } as unknown as ReturnType<typeof getDocument>)
+    const destroy = vi.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined)
+    vi.mocked(getDocument).mockReturnValueOnce({ promise: Promise.resolve({ getDownloadInfo: () => new Promise(() => {}), numPages: 387, getPage }), destroy } as unknown as ReturnType<typeof getDocument>)
     const wrapper = mount(PdfCanvasViewer, { props: { url: link } })
     await flushPromises()
     expect(wrapper.findAll('[data-pdf-page]')).toHaveLength(387)
@@ -67,15 +69,15 @@ describe('PDF preview lifecycle', () => {
   it('cancels unfinished page rendering and prevents stale content after a document switch', async () => {
     let finish!: () => void
     const pending = new Promise<void>(resolve => { finish = resolve })
-    const cancel = vi.fn(), oldCleanup = vi.fn(), destroy = vi.fn().mockResolvedValue(undefined)
+    const cancel = vi.fn<(...args: unknown[]) => unknown>(), oldCleanup = vi.fn<(...args: unknown[]) => unknown>(), destroy = vi.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined)
     const page = (slow = false) => ({
       getViewport: ({ scale }: { scale: number }) => ({ width: 200 * scale, height: 300 * scale }),
-      cleanup: slow ? oldCleanup : vi.fn(),
-      render: () => ({ promise: slow ? pending : Promise.resolve(), cancel: slow ? cancel : vi.fn() }),
+      cleanup: slow ? oldCleanup : vi.fn<(...args: unknown[]) => unknown>(),
+      render: () => ({ promise: slow ? pending : Promise.resolve(), cancel: slow ? cancel : vi.fn<(...args: unknown[]) => unknown>() }),
     })
     vi.mocked(getDocument)
-      .mockReturnValueOnce({ promise: Promise.resolve({ numPages: 387, getPage: vi.fn(async number => page(number === 2)) }), destroy } as unknown as ReturnType<typeof getDocument>)
-      .mockReturnValueOnce({ promise: Promise.resolve({ numPages: 1, getPage: vi.fn(async () => page()) }), destroy: vi.fn().mockResolvedValue(undefined) } as unknown as ReturnType<typeof getDocument>)
+      .mockReturnValueOnce({ promise: Promise.resolve({ getDownloadInfo: () => new Promise(() => {}), numPages: 387, getPage: vi.fn<(number: unknown) => Promise<unknown>>(async number => page(number === 2)) }), destroy } as unknown as ReturnType<typeof getDocument>)
+      .mockReturnValueOnce({ promise: Promise.resolve({ getDownloadInfo: () => new Promise(() => {}), numPages: 1, getPage: vi.fn<() => Promise<unknown>>(async () => page()) }), destroy: vi.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined) } as unknown as ReturnType<typeof getDocument>)
     const wrapper = mount(PdfCanvasViewer, { props: { url: link } })
     await flushPromises()
     await wrapper.setProps({ url: link + '-next' }); await flushPromises()

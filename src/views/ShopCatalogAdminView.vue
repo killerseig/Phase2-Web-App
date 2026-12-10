@@ -56,7 +56,6 @@ const treeSearch = ref('')
 const showArchived = ref(false)
 const {
   pageError: createError,
-  resetMessages: resetCreateMessages,
   setPageError: setCreateError,
   setPageErrorMessage: setCreateErrorMessage,
 } = usePageMessages()
@@ -144,7 +143,6 @@ const {
   expandedCategoryIds,
   getVisibleCategoryIds,
   initializeRootCategories,
-  isCategoryExpanded,
   rootBucketExpanded,
   toggleCategoryExpanded,
   toggleRootBucketExpanded,

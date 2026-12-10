@@ -32,13 +32,13 @@ describe('supplied ideas adapted to the existing form model', () => {
     expect(group.maxInstances).toBe(20)
     expect(result.fields[1]).toMatchObject({ kind: 'radio', options: ['Yes', 'No'] })
     expect(() => validateFormDefinition(result)).not.toThrow()
-    expect(() => validateFormAnswers(result, { 'supplied-0': 'Synthetic job', 'missing-items': [{ instanceId: 'item-a', answers: { 'item-3': -1 } }] }, true)).toThrow()
+    expect(() => validateFormAnswers(result, { 'supplied-0': 'Synthetic job', 'missing-items': [{ instanceId: 'item-a', answers: { 'item-3': -1 } }] }, true)).toThrow('Value of Item: enter a valid number.')
   })
   it('does not silently turn signatures, approvals or confidential employee forms into ordinary text fields', () => {
     for (const id of ['foreman-source-b17', 'pto-request-2024-fillable', 'unknown-source']) {
       const source = { ...damage(), id }
       expect(suppliedStarterDecision(source)).not.toBe('')
-      expect(() => suppliedReportStarter(source)).toThrow()
+      expect(() => suppliedReportStarter(source)).toThrow(/(?:Employee warning submissions need an approved confidential audience and signature process\.|PTO requests need an approved signature and foreman, operations and final approval process\.|This source needs review before it can become an editable report\.)/)
     }
     const source = damage(); source.fields.push({ label: 'Employee Signature', type: 'text', required: false, signature: false })
     expect(() => suppliedReportStarter(source)).toThrow('Signature handling')

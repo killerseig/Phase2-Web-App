@@ -11,9 +11,9 @@ import {
 import type { DailyLogAttachmentRecord, DailyLogPayload, DailyLogRecord } from '@/types/domain'
 
 vi.mock('@/services/dailyLogs', () => ({
-  deleteDailyLogAttachment: vi.fn(),
-  updateDailyLogRecord: vi.fn(),
-  uploadDailyLogAttachment: vi.fn(),
+  deleteDailyLogAttachment: vi.fn<typeof import("@/services/dailyLogs")["deleteDailyLogAttachment"]>(),
+  updateDailyLogRecord: vi.fn<typeof import("@/services/dailyLogs")["updateDailyLogRecord"]>(),
+  uploadDailyLogAttachment: vi.fn<typeof import("@/services/dailyLogs")["uploadDailyLogAttachment"]>(),
 }))
 
 const deleteDailyLogAttachmentMock = vi.mocked(deleteDailyLogAttachment)
@@ -117,8 +117,8 @@ function mountAttachments(
   )
   const actionErrors: string[] = []
   const actionInfos: string[] = []
-  const preparePayload = vi.fn((payload = form.value) => createEmptyDailyLogPayload(payload))
-  const setSavedPayloadSnapshot = vi.fn()
+  const preparePayload = vi.fn<(payload?: DailyLogPayload) => DailyLogPayload>((payload = form.value) => createEmptyDailyLogPayload(payload))
+  const setSavedPayloadSnapshot = vi.fn<(payload?: DailyLogPayload) => void>()
 
   const attachments = useDailyLogAttachments({
     lastSavedPayload: computed(() => selectedLog.value?.payload ?? form.value),

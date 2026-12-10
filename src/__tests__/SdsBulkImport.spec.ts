@@ -5,10 +5,10 @@ import SdsBulkImport from '@/components/dashboard/SdsBulkImport.vue'
 import { loadSds, preflightSdsImport, sdsCommand, uploadDocument } from '@/services/sds'
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ currentUser: { uid: 'admin' } }) }))
 vi.mock('@/services/sds', () => ({
-  loadSds: vi.fn(),
-  preflightSdsImport: vi.fn(),
-  sdsCommand: vi.fn(),
-  uploadDocument: vi.fn(),
+  loadSds: vi.fn<typeof import("@/services/sds")["loadSds"]>(),
+  preflightSdsImport: vi.fn<typeof import("@/services/sds")["preflightSdsImport"]>(),
+  sdsCommand: vi.fn<typeof import("@/services/sds")["sdsCommand"]>(),
+  uploadDocument: vi.fn<typeof import("@/services/sds")["uploadDocument"]>(),
   sdsErrorMessage: (e: Error) => e.message,
 }))
 const bytes = new TextEncoder().encode('%PDF-fixture')
@@ -66,7 +66,7 @@ describe('bulk index import', () => {
       uploadId: '00000000-0000-4000-8000-000000000066',
       uploadExtension: 'pdf',
       originalName: 'original.pdf',
-      cleanup: vi.fn(async () => undefined),
+      cleanup: vi.fn<() => Promise<void | undefined>>(async () => undefined),
     })
   })
   it('previews before writes, preserves metadata and byte evidence, and resumes only failed rows', async () => {

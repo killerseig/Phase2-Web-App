@@ -1155,7 +1155,7 @@ export async function updateE2EJobNotificationRecipients(
   const existingJob = state.jobs[index]!
   const sanitized = recipients.map((entry) => entry.trim().toLowerCase()).filter(Boolean)
   const notificationRecipients = normalizeNotificationRecipients({
-    ...(existingJob.notificationRecipients ?? {}),
+    ...existingJob.notificationRecipients,
     [moduleKey]: sanitized,
   })
 
@@ -1175,7 +1175,7 @@ export async function updateE2EGlobalNotificationRecipients(
 ) {
   const state = requireState()
   state.globalNotificationRecipients = normalizeGlobalNotificationRecipients({
-    ...(state.globalNotificationRecipients ?? {}),
+    ...state.globalNotificationRecipients,
     [moduleKey]: recipients,
   })
   notifyGlobalRecipientsListeners()

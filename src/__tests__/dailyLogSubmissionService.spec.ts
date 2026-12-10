@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ callable: vi.fn(), httpsCallable: vi.fn() }))
+const mocks = vi.hoisted(() => ({ callable: vi.fn<(request: { submissionRequestId?: string; payloadFields: { weeklySchedule?: string } }) => Promise<unknown>>(), httpsCallable: vi.fn<(...args: unknown[]) => unknown>() }))
 vi.mock('firebase/functions', () => ({ httpsCallable: mocks.httpsCallable }))
 vi.mock('@/firebase', () => ({ requireFirebaseServices: () => ({ functions: {} }) }))
 vi.mock('@/testing/e2eRuntime', () => ({ isE2EActive: () => false }))
@@ -23,18 +23,17 @@ describe('daily log submission recovery', () => {
     await save
     expect(mocks.callable).toHaveBeenCalledTimes(3)
     const requests = mocks.callable.mock.calls.map(([request]) => request)
-    expect(requests[0].submissionRequestId).toEqual(expect.any(String))
+    expect(requests[0]!.submissionRequestId).toEqual(expect.any(String))
     expect(requests[1]).toEqual(requests[0])
     expect(requests[2]).toEqual(requests[0])
   })
 
   it('keeps the same ID for a manual retry after all automatic attempts failed', async () => {
     mocks.callable.mockRejectedValue(interrupted)
-    const failure = expect(
-      updateDailyLogRecord('manual-log', { status: 'submitted' }),
-    ).rejects.toThrow('server response could not be confirmed')
-    await vi.runAllTimersAsync()
-    await failure
+    await Promise.all([
+      expect(updateDailyLogRecord('manual-log', { status: 'submitted' })).rejects.toThrow('server response could not be confirmed'),
+      vi.runAllTimersAsync(),
+    ])
     const originalId = mocks.callable.mock.calls[0]![0].submissionRequestId
     expect(mocks.callable).toHaveBeenCalledTimes(3)
     mocks.callable.mockResolvedValue({ data: { success: true } })
@@ -60,7 +59,6 @@ describe('daily log submission recovery', () => {
         }),
     )
     const draft = updateDailyLogRecord('queued-log', { payloadFields: { weeklySchedule: 'Old' } })
-    const failure = expect(draft).rejects.toThrow('interrupted')
     const submit = updateDailyLogRecord('queued-log', {
       status: 'submitted',
       payloadFields: { weeklySchedule: 'Latest' },
@@ -68,7 +66,7 @@ describe('daily log submission recovery', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(mocks.callable).toHaveBeenCalledTimes(1)
     rejectDraft(interrupted)
-    await failure
+    await expect(draft).rejects.toThrow('interrupted')
     await submit
     expect(mocks.callable).toHaveBeenCalledTimes(2)
     expect(mocks.callable.mock.lastCall![0].payloadFields.weeklySchedule).toBe('Latest')

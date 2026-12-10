@@ -35,6 +35,11 @@ const emit = defineEmits<{
   workbookChanged: [card: TimecardExportArchiveCardRecord]
   removeCard: [card: TimecardExportArchiveCardRecord]
 }>()
+
+function workbookChanged(card: TimecardExportArchiveCardRecord, patch?: Partial<TimecardExportArchiveCardRecord>) {
+  if (patch) Object.assign(card, patch)
+  emit('workbookChanged', card)
+}
 </script>
 
 <template>
@@ -91,7 +96,7 @@ const emit = defineEmits<{
         :read-only="isCardReadOnly(card.id)"
         :show-employee-wage="showEmployeeWage"
         :show-cost-values="showCostValues"
-        @changed="emit('workbookChanged', card)"
+        @changed="workbookChanged(card, $event)"
       />
     </template>
 

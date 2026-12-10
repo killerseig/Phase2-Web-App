@@ -6,7 +6,7 @@ import { subscribeShopOrders } from '@/services/shopOrders'
 import type { ShopOrderRecord } from '@/types/domain'
 
 vi.mock('@/services/shopOrders', () => ({
-  subscribeShopOrders: vi.fn(),
+  subscribeShopOrders: vi.fn<typeof import("@/services/shopOrders")["subscribeShopOrders"]>(),
 }))
 
 const subscribeShopOrdersMock = vi.mocked(subscribeShopOrders)
@@ -41,7 +41,7 @@ function installOrderSubscriptionMock() {
     updates.push(onUpdate)
     errors.push(onError ?? (() => undefined))
 
-    const unsubscribe = vi.fn()
+    const unsubscribe = vi.fn<(...args: unknown[]) => unknown>()
     unsubscribes.push(unsubscribe)
     return unsubscribe
   })

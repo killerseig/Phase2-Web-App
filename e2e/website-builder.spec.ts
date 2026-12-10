@@ -235,6 +235,14 @@ async function openTool(page: Page, name: 'Pages' | 'Widgets' | 'Layers' | 'Publ
   if ((await tool.getAttribute('aria-pressed')) !== 'true') await tool.click()
 }
 
+test.beforeEach(async ({ page }, testInfo) => {
+  if (testInfo.title.startsWith('editor modes')) return
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('website-editor-mode'))
+      sessionStorage.setItem('website-editor-mode', 'design')
+  })
+})
+
 test('publishing comparison and change history review edits without altering the live site', async ({
   page,
 }) => {
@@ -309,14 +317,6 @@ async function openInspectorFor(page: Page, label: string) {
     if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
   }
 }
-
-test.beforeEach(async ({ page }, testInfo) => {
-  if (testInfo.title.startsWith('editor modes')) return
-  await page.addInitScript(() => {
-    if (!sessionStorage.getItem('website-editor-mode'))
-      sessionStorage.setItem('website-editor-mode', 'design')
-  })
-})
 
 test('full text toolbar preserves typography, heading formatting, undo and publication', async ({
   page,
@@ -4590,9 +4590,7 @@ test('admins can review stored inquiries and retry failed notifications', async 
   ).toBeFocused()
 })
 
-test('interactive widgets can be added, edited, published and used on mobile', async ({ page }) => {
-  const api = await mockWebsite(page)
-  await gotoPhase2App(page, '/admin/website', createJobsFixture())
+async function addInteractiveWidgets(page: Page) {
   const inspector = page.getByRole('complementary', { name: 'Content editor' })
   for (const type of ['accordion', 'tabs', 'downloads', 'video']) {
     await openTool(page, 'Widgets')
@@ -4631,6 +4629,12 @@ test('interactive widgets can be added, edited, published and used on mobile', a
       }
     }
   }
+}
+
+test('interactive widgets can be added, edited, published and used on mobile', async ({ page }) => {
+  const api = await mockWebsite(page)
+  await gotoPhase2App(page, '/admin/website', createJobsFixture())
+  await addInteractiveWidgets(page)
   await page.getByRole('button', { name: 'Save draft', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Draft saved')
   expect(api.draft().pages[0]!.sections.find((s) => s.type === 'tabs')!.items[0]!.title).toBe(
@@ -4671,29 +4675,9 @@ test('interactive widgets can be added, edited, published and used on mobile', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test('component library filters, edits and publishes basic, company and data widgets', async ({
-  page,
-}) => {
-  const api = await mockWebsite(page)
-  await gotoPhase2App(page, '/admin/website', createJobsFixture())
+async function addCompanyAndDataWidgets(page: Page) {
   const inspector = page.getByRole('complementary', { name: 'Content editor' })
   const library = page.locator('.widget-library')
-  await openTool(page, 'Widgets')
-  await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path: '.security-work/gui-widget-library.png' })
-  await page.getByLabel('Widget category', { exact: true }).selectOption('Data')
-  await expect(library.getByRole('button', { name: 'Add Chart widget', exact: true })).toBeVisible()
-  await expect(library.getByRole('button', { name: 'Add Button widget', exact: true })).toHaveCount(
-    0,
-  )
-  await openTool(page, 'Widgets')
-  await page.getByLabel('Find widgets', { exact: true }).fill('not-a-widget')
-  await expect(library.getByText('No matching widgets.')).toBeVisible()
-  await openTool(page, 'Widgets')
-  await page.getByLabel('Widget category', { exact: true }).selectOption('All')
-  await openTool(page, 'Widgets')
-  await page.getByLabel('Find widgets', { exact: true }).fill('Form')
-  await expect(library.getByRole('button', { name: 'Add Form widget', exact: true })).toBeVisible()
   const widgets = [
     ['button', 'Button'],
     ['icon', 'Icon'],
@@ -4767,6 +4751,31 @@ test('component library filters, edits and publishes basic, company and data wid
       }
     }
   }
+}
+
+test('component library filters, edits and publishes basic, company and data widgets', async ({
+  page,
+}) => {
+  const api = await mockWebsite(page)
+  await gotoPhase2App(page, '/admin/website', createJobsFixture())
+  const library = page.locator('.widget-library')
+  await openTool(page, 'Widgets')
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: '.security-work/gui-widget-library.png' })
+  await page.getByLabel('Widget category', { exact: true }).selectOption('Data')
+  await expect(library.getByRole('button', { name: 'Add Chart widget', exact: true })).toBeVisible()
+  await expect(library.getByRole('button', { name: 'Add Button widget', exact: true })).toHaveCount(
+    0,
+  )
+  await openTool(page, 'Widgets')
+  await page.getByLabel('Find widgets', { exact: true }).fill('not-a-widget')
+  await expect(library.getByText('No matching widgets.')).toBeVisible()
+  await openTool(page, 'Widgets')
+  await page.getByLabel('Widget category', { exact: true }).selectOption('All')
+  await openTool(page, 'Widgets')
+  await page.getByLabel('Find widgets', { exact: true }).fill('Form')
+  await expect(library.getByRole('button', { name: 'Add Form widget', exact: true })).toBeVisible()
+  await addCompanyAndDataWidgets(page)
   await page.getByRole('button', { name: 'Save draft', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Draft saved')
   expect(api.draft().pages[0]!.sections.find((s) => s.type === 'team')!.items[0]!.subtitle).toBe(
@@ -4804,11 +4813,7 @@ test('component library filters, edits and publishes basic, company and data wid
   await expect(page.locator('.section-chart').getByRole('table')).toBeVisible()
 })
 
-test('compact cards and graphs edit as individual components and keep data accessible', async ({
-  page,
-}) => {
-  const api = await mockWebsite(page)
-  await gotoPhase2App(page, '/admin/website', createJobsFixture())
+async function addCompactWidgets(page: Page) {
   const inspector = page.getByRole('complementary', { name: 'Content editor' })
   for (const type of [
     'card',
@@ -4862,6 +4867,14 @@ test('compact cards and graphs edit as individual components and keep data acces
       }
     }
   }
+}
+
+test('compact cards and graphs edit as individual components and keep data accessible', async ({
+  page,
+}) => {
+  const api = await mockWebsite(page)
+  await gotoPhase2App(page, '/admin/website', createJobsFixture())
+  await addCompactWidgets(page)
   await page.getByRole('button', { name: 'Save draft', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Draft saved')
   const metric = api.draft().pages[0]!.sections.find((section) => section.type === 'metric')!

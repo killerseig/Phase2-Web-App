@@ -53,7 +53,7 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  (e: 'changed'): void
+  (e: 'changed', patch?: Partial<TimecardCardRecord>): void
 }>()
 
 const dayLabels = TIMECARD_VISIBLE_DAY_LABELS
@@ -63,7 +63,6 @@ const visibleLineRowKinds = computed(() => (
 ))
 
 const visibleHoursByDay = computed(() => visibleDayIndexes.map((dayIndex) => Number(props.card.totals.hoursByDay[dayIndex] ?? 0)))
-const visibleProductionByDay = computed(() => visibleDayIndexes.map((dayIndex) => Number(props.card.totals.productionByDay[dayIndex] ?? 0)))
 const hoursBreakdown = computed(() => calculateRegularAndOvertimeHours(
   props.card.totals.hoursTotal,
   props.card.regularHoursOverride,
@@ -177,8 +176,7 @@ function setCardField(
     | 'footerSecondAmount',
   value: string,
 ) {
-  props.card[field] = value
-  emit('changed')
+  emit('changed', { [field]: value })
 }
 
 function setWageRateField(value: string) {
@@ -188,14 +186,12 @@ function setWageRateField(value: string) {
 
   if (parsed.kind === 'empty') {
     if (props.card.wageRate == null) return
-    props.card.wageRate = null
-    emit('changed')
+    emit('changed', { wageRate: null })
     return
   }
 
   if (parsed.kind !== 'value' || Object.is(props.card.wageRate, parsed.value)) return
-  props.card.wageRate = parsed.value
-  emit('changed')
+  emit('changed', { wageRate: parsed.value })
 }
 
 function commitWageRateField() {
@@ -206,8 +202,7 @@ function commitWageRateField() {
   const parsed = parseNumericDraft(draft)
   if (parsed.kind === 'value') {
     if (!Object.is(props.card.wageRate, parsed.value)) {
-      props.card.wageRate = parsed.value
-      emit('changed')
+      emit('changed', { wageRate: parsed.value })
     }
     return
   }
@@ -217,15 +212,13 @@ function commitWageRateField() {
   if (parsed.kind === 'incomplete' && Number.isFinite(fallback) && normalized !== '.' && normalized !== '') {
     const value = Math.max(0, fallback)
     if (!Object.is(props.card.wageRate, value)) {
-      props.card.wageRate = value
-      emit('changed')
+      emit('changed', { wageRate: value })
     }
     return
   }
 
   if (props.card.wageRate == null) return
-  props.card.wageRate = null
-  emit('changed')
+  emit('changed', { wageRate: null })
 }
 
 function cascadeLineFieldValue(

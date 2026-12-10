@@ -4,8 +4,8 @@ const fake = vi.hoisted(() => ({
   configured: true,
   synthetic: false,
   functions: { name: 'existing-functions-client' },
-  callable: vi.fn(),
-  invoke: vi.fn(),
+  callable: vi.fn<(...args: unknown[]) => unknown>(),
+  invoke: vi.fn<(...args: unknown[]) => unknown>(),
 }))
 vi.mock('@/testing/e2eRuntime', () => ({ isE2EActive: () => fake.synthetic }))
 vi.mock('@/services/firebaseConfig', () => ({
@@ -49,7 +49,7 @@ describe('shared workspace service availability', () => {
 
   it('blocks unavailable dashboards before creating a callable', async () => {
     fake.configured = false
-    await expect(sharedDashboardCommand('load', { scope: 'personal' })).rejects.toThrow()
+    await expect(sharedDashboardCommand('load', { scope: 'personal' })).rejects.toThrow('Start the local emulator profile to review the new dashboards.')
     expect(fake.callable).not.toHaveBeenCalled()
   })
 

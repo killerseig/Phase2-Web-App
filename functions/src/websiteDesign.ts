@@ -67,6 +67,7 @@ export function compilePageCss(source: string, scopeId: string): string {
   if (typeof source !== 'string' || source.length > 12000)
     throw new Error('Page CSS is limited to 12,000 characters.')
   if (!/^[a-zA-Z0-9_-]+$/.test(scopeId)) throw new Error('Invalid page CSS scope.')
+  // oxlint-disable-next-line no-control-regex -- Reject or strip ASCII controls from untrusted input.
   if (/[<\\\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(source))
     throw new Error('Use plain CSS without HTML or escape sequences.')
   const input = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))

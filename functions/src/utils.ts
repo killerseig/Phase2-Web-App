@@ -6,7 +6,7 @@
 /**
  * Standard API Response for Cloud Functions
  */
-export interface CloudFunctionResponse<T = any> {
+export interface CloudFunctionResponse<T = unknown> {
   success: boolean
   data?: T
   error?: {
@@ -47,3 +47,14 @@ export const CloudFunctionErrors = {
   EMAIL_SEND_FAILED: 'EMAIL_SEND_FAILED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const
+
+export function serializeFirestoreRecord(data: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, serializeValue(value)]))
+}
+
+function serializeValue(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return value
+  if ('toDate' in value && typeof value.toDate === 'function') return value.toDate().toISOString()
+  if (Array.isArray(value)) return value.map(serializeValue)
+  return serializeFirestoreRecord(value as Record<string, unknown>)
+}

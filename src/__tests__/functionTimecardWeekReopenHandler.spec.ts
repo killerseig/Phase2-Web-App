@@ -7,7 +7,7 @@ beforeAll(async () => {
     auth: {},
     db: {},
     storageBucket: {
-      file: vi.fn(),
+      file: vi.fn<(...args: unknown[]) => unknown>(),
     },
   }))
 
@@ -32,28 +32,28 @@ function makeReopenDeps(options: {
   exists?: boolean
 } = {}) {
   const weekRef = { id: 'week-1' }
-  const update = vi.fn()
+  const update = vi.fn<(...args: unknown[]) => unknown>()
   const transaction = {
-    get: vi.fn(async () => ({
+    get: vi.fn<() => Promise<{ exists: boolean; data: () => Record<string, unknown> | { jobId: string; status: string; submittedAt: Date; submittedByName: string; submittedByUserId: string; submittedEmailOperationId: string; submittedEmailAttemptedAt: Date; submittedEmailSentAt: Date; }; }>>(async () => ({
       exists: options.exists !== false,
       data: () => options.week ?? submittedWeek,
     })),
     update,
   }
   const deps = {
-    getWeekDoc: vi.fn(async () => ({
+    getWeekDoc: vi.fn<() => Promise<unknown>>(async () => ({
       weekRef,
       week: options.week ?? submittedWeek,
       jobId: 'job-1',
     })),
-    getAuthorizedUser: vi.fn(async () => ({
+    getAuthorizedUser: vi.fn<() => Promise<{ uid: string; role: string; active: boolean; displayName: string; assignedJobIds: never[]; }>>(async () => ({
       uid: options.role === 'payroll' ? 'payroll-1' : 'admin-1',
       role: options.role ?? 'admin',
       active: true,
       displayName: options.role === 'payroll' ? 'Payroll User' : 'Admin User',
       assignedJobIds: [],
     })),
-    runTransaction: vi.fn(async (callback: (value: typeof transaction) => unknown) => callback(transaction)),
+    runTransaction: vi.fn<(callback: (tx: typeof transaction) => unknown) => Promise<unknown>>(async (callback: (value: typeof transaction) => unknown) => callback(transaction)),
   }
 
   return { deps, transaction, update, weekRef }

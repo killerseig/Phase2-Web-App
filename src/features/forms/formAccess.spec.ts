@@ -31,8 +31,8 @@ describe('independent form and entry access', () => {
     expect(canReadFormEntry(access, 'other', { ...person, active: false })).toBe(false)
   })
   it('does not treat arbitrary email or unknown role as an audience', () => {
-    expect(() => validateFormAccess({ entryUserIds: ['email@example.com'] })).toThrow()
-    expect(() => validateFormAccess({ entryRoles: ['public'] })).toThrow()
+    expect(() => validateFormAccess({ entryUserIds: ['email@example.com'] })).toThrow('Invalid form audience.')
+    expect(() => validateFormAccess({ entryRoles: ['public'] })).toThrow('Invalid form audience.')
     expect(() => validateFormAccess({ respondents: 'signed-in', identity: 'anonymous' })).toThrow(
       'requires Everyone',
     )

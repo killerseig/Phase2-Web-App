@@ -54,7 +54,7 @@ describe('AppListButton', () => {
   })
 
   it('passes through attrs, merges custom classes, and respects disabled buttons', async () => {
-    const handleClick = vi.fn()
+    const handleClick = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mount(AppListButton, {
       props: {
         active: true,
@@ -83,7 +83,7 @@ describe('AppListButton', () => {
   })
 
   it('passes native click handlers through when enabled', async () => {
-    const handleClick = vi.fn()
+    const handleClick = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mount(AppListButton, {
       attrs: {
         onClick: handleClick,

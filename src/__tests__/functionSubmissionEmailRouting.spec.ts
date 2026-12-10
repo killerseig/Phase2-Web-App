@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import axios from '../../functions/node_modules/axios/index.js'
 import { buildSubmissionEmailRouting, sendEmail } from '../../functions/src/emailService'
 
-vi.mock('../../functions/node_modules/axios/index.js', () => ({ default: { post: vi.fn() } }))
+vi.mock('../../functions/node_modules/axios/index.js', () => ({ default: { post: vi.fn<(...args: unknown[]) => unknown>() } }))
 vi.mock('../../functions/src/functionConfig', () => ({
   emailEnabled: { value: () => true },
   outlookSenderEmail: { value: () => 'app@example.com' },
@@ -13,9 +13,11 @@ vi.mock('../../functions/src/functionConfig', () => ({
   getGraphSecretExpirationDate: () => '2027-01-01',
 }))
 
+const post = vi.mocked(axios.post)
+
 beforeEach(() => {
-  vi.mocked(axios.post).mockReset()
-  vi.mocked(axios.post).mockImplementation(async (url) => (
+  post.mockReset()
+  post.mockImplementation(async (url) => (
     String(url).includes('/token')
       ? { data: { access_token: 'test-token', expires_in: 3600 }, status: 200 }
       : { status: 202 }
@@ -67,7 +69,7 @@ describe('submission email routing', () => {
 
   it('keeps reply routing absent for emails that do not request it', async () => {
     await sendEmail({ to: 'office@example.com', subject: 'Account email', html: '<p>Account</p>' })
-    const sent = vi.mocked(axios.post).mock.calls.find(([url]) => String(url).endsWith('/sendMail'))
+    const sent = post.mock.calls.find(([url]) => String(url).endsWith('/sendMail'))
     expect(sent?.[1]).toHaveProperty('message')
     expect(sent?.[1]).not.toHaveProperty('message.replyTo')
   })

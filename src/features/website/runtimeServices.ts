@@ -1,4 +1,4 @@
-﻿import type { InjectionKey } from 'vue'
+import type { InjectionKey } from 'vue'
 export interface WebsiteRuntimeServices {
   images: Record<string, string>
   preview: boolean

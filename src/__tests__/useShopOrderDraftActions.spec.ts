@@ -6,7 +6,7 @@ import { createShopOrderRecord } from '@/services/shopOrders'
 import type { JobRecord, ShopOrderItemRecord, ShopOrderRecord } from '@/types/domain'
 
 vi.mock('@/services/shopOrders', () => ({
-  createShopOrderRecord: vi.fn(),
+  createShopOrderRecord: vi.fn<typeof import("@/services/shopOrders")["createShopOrderRecord"]>(),
 }))
 
 const createShopOrderRecordMock = vi.mocked(createShopOrderRecord)
@@ -76,7 +76,7 @@ function mountDraftActions(options: {
   const selectedOrderId = ref<string | null>(selectedOrder.value?.id ?? null)
   const actionErrors: string[] = []
   const actionInfos: string[] = []
-  const cloneOrderItems = vi.fn((order: ShopOrderRecord) => order.items.map((item) => ({ ...item })))
+  const cloneOrderItems = vi.fn<(order: ShopOrderRecord) => ShopOrderItemRecord[]>((order: ShopOrderRecord) => order.items.map((item) => ({ ...item })))
 
   const actions = useShopOrderDraftActions({
     cloneOrderItems,

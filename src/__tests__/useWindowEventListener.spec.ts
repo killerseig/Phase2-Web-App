@@ -10,7 +10,7 @@ describe('useWindowEventListener', () => {
   })
 
   it('registers a window listener on mount and removes it on unmount', () => {
-    const listener = vi.fn()
+    const listener = vi.fn<(...args: unknown[]) => unknown>()
     const options = { capture: true }
     const addEventListener = vi.spyOn(window, 'addEventListener')
     const removeEventListener = vi.spyOn(window, 'removeEventListener')
@@ -32,7 +32,7 @@ describe('useWindowEventListener', () => {
   })
 
   it('keeps native window event behavior intact while mounted', () => {
-    const listener = vi.fn()
+    const listener = vi.fn<(...args: unknown[]) => unknown>()
     const Component = defineComponent({
       setup() {
         useWindowEventListener('resize', listener)

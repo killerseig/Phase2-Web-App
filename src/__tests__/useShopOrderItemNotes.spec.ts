@@ -73,7 +73,7 @@ describe('useShopOrderItemNotes', () => {
     }))
     const notes = useShopOrderItemNotes({
       cloneOrderItems: cloneItems,
-      persistOrderItems: vi.fn(),
+      persistOrderItems: vi.fn<(orderId: string, nextItems: ShopOrderItemRecord[], successMessage: string) => Promise<boolean>>(),
       selectedOrder: computed(() => selectedOrder.value),
     })
 
@@ -95,7 +95,7 @@ describe('useShopOrderItemNotes', () => {
     vi.useFakeTimers()
 
     const selectedOrder = ref<ShopOrderRecord | null>(makeOrder())
-    const persistOrderItems = vi.fn().mockResolvedValue(true)
+    const persistOrderItems = vi.fn<(orderId: string, nextItems: ShopOrderItemRecord[], successMessage: string) => Promise<boolean>>().mockResolvedValue(true)
     const notes = useShopOrderItemNotes({
       cloneOrderItems: cloneItems,
       persistOrderItems,
@@ -124,7 +124,7 @@ describe('useShopOrderItemNotes', () => {
     vi.useFakeTimers()
 
     const selectedOrder = ref<ShopOrderRecord | null>(makeOrder())
-    const persistOrderItems = vi.fn().mockResolvedValue(true)
+    const persistOrderItems = vi.fn<(orderId: string, nextItems: ShopOrderItemRecord[], successMessage: string) => Promise<boolean>>().mockResolvedValue(true)
     const notes = useShopOrderItemNotes({
       cloneOrderItems: cloneItems,
       persistOrderItems,
@@ -149,7 +149,7 @@ describe('useShopOrderItemNotes', () => {
     const selectedOrder = ref<ShopOrderRecord | null>(makeOrder({
       items: [makeItem({ note: 'same note' })],
     }))
-    const persistOrderItems = vi.fn().mockResolvedValue(true)
+    const persistOrderItems = vi.fn<(orderId: string, nextItems: ShopOrderItemRecord[], successMessage: string) => Promise<boolean>>().mockResolvedValue(true)
     const notes = useShopOrderItemNotes({
       cloneOrderItems: cloneItems,
       persistOrderItems,
@@ -177,8 +177,8 @@ describe('useShopOrderItemNotes', () => {
 
     const selectedOrder = ref<ShopOrderRecord | null>(makeOrder())
     const firstSave = createDeferred<boolean>()
-    const persistOrderItems = vi.fn()
-      .mockImplementationOnce(() => firstSave.promise)
+    const persistOrderItems = vi.fn<(orderId: string, nextItems: ShopOrderItemRecord[], successMessage: string) => Promise<boolean>>()
+    persistOrderItems.mockImplementationOnce(() => firstSave.promise)
       .mockResolvedValue(true)
     const notes = useShopOrderItemNotes({
       cloneOrderItems: cloneItems,

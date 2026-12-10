@@ -11,7 +11,7 @@ import { resolveDashboardText } from '@/features/dashboard/sharedText'
 describe('parallel shared dashboard contracts', () => {
   it('keeps personal identities separate and preserves older personal notes without requiring shared navigation', () => {
     expect(sharedDashboardKey('personal', 'foreman', 'a')).not.toBe(sharedDashboardKey('personal', 'foreman', 'b'))
-    expect(() => sharedDashboardKey('personal', 'foreman')).toThrow()
+    expect(() => sharedDashboardKey('personal', 'foreman')).toThrow('Personal layouts require their authenticated owner.')
     expect(validateSharedWidgets([], 'personal')).toEqual([])
     const old = [{ id: 'my-notes', type: 'notes', span: 6, title: 'Private notes', text: 'Keep this text' }]
     expect(upgradeDashboardWidgets(old, 'personal')).toEqual(old)
@@ -28,13 +28,13 @@ describe('parallel shared dashboard contracts', () => {
   })
   it('rejects duplicate tool identities, unsafe styling and an unusable default navigation', () => {
     const widgets = defaultSharedWidgets('job')
-    expect(() => validateSharedWidgets([...widgets, { ...widgets[0]! }], 'job')).toThrow()
+    expect(() => validateSharedWidgets([...widgets, { ...widgets[0]! }], 'job')).toThrow('Invalid dashboard widget.')
     expect(() =>
       validateSharedWidgets(
         widgets.filter((w) => w.type !== 'workflows'),
         'job',
       ),
-    ).toThrow()
+    ).toThrow('Keep Job tools available for every job.')
     expect(() =>
       validateSharedWidgets(
         widgets.map((w) => ({
@@ -49,7 +49,7 @@ describe('parallel shared dashboard contracts', () => {
         })),
         'job',
       ),
-    ).toThrow()
+    ).toThrow('Invalid text styling.')
     const styled = structuredClone(widgets)
     styled[0]!.textStyle = {
       size: 32,
@@ -69,12 +69,12 @@ describe('parallel shared dashboard contracts', () => {
     ).toEqual(['early', 'late'])
     expect(() =>
       validateSharedCalendar([{ id: 'bad', title: 'Bad', date: '2026-02-30' }]),
-    ).toThrow()
+    ).toThrow('Use a valid calendar date.')
     expect(() =>
       validateSharedCalendar([
         { id: 'bad', title: 'Bad', date: '2026-10-03', ownerUid: 'another-user' },
       ]),
-    ).toThrow()
+    ).toThrow('Use a title and valid calendar date.')
   })
   it('resolves only supported variables and never evaluates executable expressions', () => {
     const context = {

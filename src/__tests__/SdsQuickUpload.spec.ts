@@ -9,18 +9,18 @@ vi.mock('@/stores/auth', () => ({
 }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/test-upload', query: access.jobId ? { sdsJob: access.jobId } : {} }),
-  onBeforeRouteLeave: vi.fn(),
+  onBeforeRouteLeave: vi.fn<typeof import("vue-router")["onBeforeRouteLeave"]>(),
   RouterLink: { template: '<a><slot /></a>' },
 }))
 vi.mock('@/services/sds', () => ({
-  loadSds: vi.fn(),
-  loadSdsPage: vi.fn(),
-  preflightSdsImport: vi.fn(),
-  sdsCommand: vi.fn(),
-  uploadDocument: vi.fn(),
+  loadSds: vi.fn<typeof import("@/services/sds")["loadSds"]>(),
+  loadSdsPage: vi.fn<typeof import("@/services/sds")["loadSdsPage"]>(),
+  preflightSdsImport: vi.fn<typeof import("@/services/sds")["preflightSdsImport"]>(),
+  sdsCommand: vi.fn<typeof import("@/services/sds")["sdsCommand"]>(),
+  uploadDocument: vi.fn<typeof import("@/services/sds")["uploadDocument"]>(),
   sdsErrorMessage: (error: Error) => error.message,
 }))
-const cleanup = vi.fn()
+const cleanup = vi.fn<() => Promise<void | undefined>>()
 const uploadId = '00000000-0000-4000-8000-000000000001'
 const mountModule = (toolbar = false, initialFolderId = '') =>
   mount(SdsExplorerModule, {
@@ -46,7 +46,7 @@ describe('direct document upload', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     access.role = 'admin'; access.jobId = ''; localStorage.clear()
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: vi.fn(), configurable: true })
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: vi.fn<(...args: unknown[]) => unknown>(), configurable: true })
     vi.mocked(loadSds).mockResolvedValue({
       version: 7,
       folders: [{ id: 'materials', name: 'Materials', parentId: '', order: 0 }],

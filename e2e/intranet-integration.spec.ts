@@ -1,3 +1,4 @@
+import { openBuilderPanel } from './helpers/formFixture.js'
 import { expect, test, type Page } from './helpers/test.js'
 import { createJobsFixture, createJobDashboardFixture, gotoPhase2App } from './helpers/phase2AppFixture.js'
 import { sampleContent } from '../src/features/intranet/__tests__/fixtures.js'
@@ -239,7 +240,7 @@ for (const width of [390, 1280]) test('reference errors never obstruct Form sett
   await setup(page, false, true, '/admin/forms')
   await openBuilderFormsPanel(page, width)
   await page.getByRole('button', { name: 'New form', exact: true }).click()
-  if (width <= 900) await page.getByRole('navigation', { name: 'Builder panels' }).getByRole('button', { name: 'Editor', exact: true }).click()
+  await openBuilderPanel(page, 'Editor')
   const tools = page.locator('details.builder-library-tools')
   await expect(page.getByText(/private content file could not be read/)).toBeAttached()
   const formTab = page.getByRole('tab', { name: 'Form', exact: true })

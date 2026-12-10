@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAppToast } from '@/composables/useAppToast'
 import { useToastMessages } from '@/composables/useToastMessages'
 
-const toastAdd = vi.hoisted(() => vi.fn())
+const toastAdd = vi.hoisted(() => vi.fn<(...args: unknown[]) => unknown>())
 
 vi.mock('primevue/usetoast', () => ({
   useToast: () => ({

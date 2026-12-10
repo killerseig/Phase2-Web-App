@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  callable: vi.fn(),
-  httpsCallable: vi.fn(),
+  callable: vi.fn<(...args: unknown[]) => unknown>(),
+  httpsCallable: vi.fn<(...args: unknown[]) => unknown>(),
   functions: { name: 'functions' },
 }))
 
@@ -15,14 +15,14 @@ vi.mock('@/firebase', () => ({
 }))
 
 vi.mock('@/testing/e2eRuntime', () => ({
-  createE2EUser: vi.fn(),
-  deleteE2EUser: vi.fn(),
-  isE2EActive: vi.fn(() => false),
-  resendE2EUserInvite: vi.fn(),
-  sendE2EPendingUserInvites: vi.fn(),
-  sendE2EUserPasswordReset: vi.fn(),
-  subscribeE2EUsers: vi.fn(),
-  updateE2EUser: vi.fn(),
+  createE2EUser: vi.fn<typeof import("@/testing/e2eRuntime")["createE2EUser"]>(),
+  deleteE2EUser: vi.fn<typeof import("@/testing/e2eRuntime")["deleteE2EUser"]>(),
+  isE2EActive: vi.fn<typeof import("@/testing/e2eRuntime")["isE2EActive"]>(() => false),
+  resendE2EUserInvite: vi.fn<typeof import("@/testing/e2eRuntime")["resendE2EUserInvite"]>(),
+  sendE2EPendingUserInvites: vi.fn<typeof import("@/testing/e2eRuntime")["sendE2EPendingUserInvites"]>(),
+  sendE2EUserPasswordReset: vi.fn<typeof import("@/testing/e2eRuntime")["sendE2EUserPasswordReset"]>(),
+  subscribeE2EUsers: vi.fn<typeof import("@/testing/e2eRuntime")["subscribeE2EUsers"]>(),
+  updateE2EUser: vi.fn<typeof import("@/testing/e2eRuntime")["updateE2EUser"]>(),
 }))
 
 import { createUserByAdmin, resendUserInviteByAdmin, sendUserPasswordResetByAdmin } from '@/services/users'

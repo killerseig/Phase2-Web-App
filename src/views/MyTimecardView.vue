@@ -64,8 +64,9 @@ function acceptCard(next: PersonalTimecardResult) {
     recalculateCardTotals(workbook.value, getWeekStartFromSaturday(week.value))
   }
 }
-function workbookChanged() {
+function workbookChanged(patch?: Partial<TimecardCardRecord>) {
   if (!workbook.value || !draft.value) return
+  if (patch) Object.assign(workbook.value, patch)
   recalculateCardTotals(workbook.value, getWeekStartFromSaturday(week.value))
   draft.value = { notes: workbook.value.notes, lines: workbook.value.lines.map(line => ({
     jobNumber: line.jobNumber, subsectionArea: line.subsectionArea, account: line.account,

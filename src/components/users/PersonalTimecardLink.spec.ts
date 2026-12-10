@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import PersonalTimecardLink from './PersonalTimecardLink.vue'
-const mocks = vi.hoisted(() => ({ request: vi.fn() }))
+const mocks = vi.hoisted(() => ({ request: vi.fn<(...args: unknown[]) => unknown>() }))
 vi.mock('@/services/personalTimecard', () => ({ personalTimecardRequest: mocks.request }))
 beforeEach(() => { mocks.request.mockReset(); mocks.request.mockResolvedValue({ status: 'matched', employeeName: 'Synthetic Employee', employeeNumber: 'T1' }) })
 describe('automatic payroll account association', () => {

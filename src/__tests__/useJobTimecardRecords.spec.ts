@@ -1,3 +1,4 @@
+import type { Unsubscribe } from 'firebase/firestore'
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,12 +11,12 @@ import {
 import type { EmployeeRecord, TimecardCardRecord, TimecardWeekRecord } from '@/types/domain'
 
 vi.mock('@/services/employees', () => ({
-  subscribeEmployees: vi.fn(),
+  subscribeEmployees: vi.fn<typeof import("@/services/employees")["subscribeEmployees"]>(),
 }))
 
 vi.mock('@/services/timecards', () => ({
-  subscribeTimecardCards: vi.fn(),
-  subscribeTimecardWeeks: vi.fn(),
+  subscribeTimecardCards: vi.fn<typeof import("@/services/timecards")["subscribeTimecardCards"]>(),
+  subscribeTimecardWeeks: vi.fn<typeof import("@/services/timecards")["subscribeTimecardWeeks"]>(),
 }))
 
 const subscribeEmployeesMock = vi.mocked(subscribeEmployees)
@@ -106,10 +107,10 @@ function mountRecords(options: {
   const selectedWeek = ref<TimecardWeekRecord | null>(
     options.selectedWeek === undefined ? makeWeek() : options.selectedWeek,
   )
-  const onCardsUpdate = vi.fn()
-  const onRecordsError = vi.fn()
-  const onWeeksUpdate = vi.fn()
-  const getPendingStateMaps = vi.fn(() => options.pendingStateMaps ?? [])
+  const onCardsUpdate = vi.fn<(cards: TimecardCardRecord[]) => void>()
+  const onRecordsError = vi.fn<(error: unknown, fallbackMessage: string) => void>()
+  const onWeeksUpdate = vi.fn<() => void>()
+  const getPendingStateMaps = vi.fn<() => ReadonlyArray<Readonly<Record<string, boolean>>>>(() => options.pendingStateMaps ?? [])
 
   const records = useJobTimecardRecords({
     getBurdenValue: () => burdenValue.value,
@@ -141,15 +142,15 @@ function mountRecords(options: {
 describe('useJobTimecardRecords', () => {
   beforeEach(() => {
     subscribeEmployeesMock.mockReset()
-    subscribeEmployeesMock.mockReturnValue(vi.fn())
+    subscribeEmployeesMock.mockReturnValue(vi.fn<Unsubscribe>())
     subscribeTimecardCardsMock.mockReset()
-    subscribeTimecardCardsMock.mockReturnValue(vi.fn())
+    subscribeTimecardCardsMock.mockReturnValue(vi.fn<Unsubscribe>())
     subscribeTimecardWeeksMock.mockReset()
-    subscribeTimecardWeeksMock.mockReturnValue(vi.fn())
+    subscribeTimecardWeeksMock.mockReturnValue(vi.fn<Unsubscribe>())
   })
 
   it('loads employees through the shared subscribed-record state', () => {
-    const stopEmployees = vi.fn()
+    const stopEmployees = vi.fn<(...args: unknown[]) => unknown>()
     let employeeUpdate!: (employees: EmployeeRecord[]) => void
     subscribeEmployeesMock.mockImplementation((onUpdate) => {
       employeeUpdate = onUpdate
@@ -177,7 +178,7 @@ describe('useJobTimecardRecords', () => {
 
   it('subscribes to all job weeks for shared assigned-foreman workflows', () => {
     let foremanWeeksUpdate!: (weeks: TimecardWeekRecord[]) => void
-    const foremanStop = vi.fn()
+    const foremanStop = vi.fn<(...args: unknown[]) => unknown>()
     subscribeTimecardWeeksMock.mockImplementationOnce((_, onUpdate) => {
       foremanWeeksUpdate = onUpdate
       return foremanStop
@@ -206,7 +207,7 @@ describe('useJobTimecardRecords', () => {
     expect(foremanRecords.onWeeksUpdate).toHaveBeenCalledTimes(1)
 
     let managerWeeksUpdate!: (weeks: TimecardWeekRecord[]) => void
-    const managerStop = vi.fn()
+    const managerStop = vi.fn<(...args: unknown[]) => unknown>()
     subscribeTimecardWeeksMock.mockImplementationOnce((_, onUpdate) => {
       managerWeeksUpdate = onUpdate
       return managerStop
@@ -268,7 +269,7 @@ describe('useJobTimecardRecords', () => {
     let reportWeeksUpdate!: (weeks: TimecardWeekRecord[]) => void
     subscribeTimecardWeeksMock.mockImplementationOnce((_, onUpdate) => {
       reportWeeksUpdate = onUpdate
-      return vi.fn()
+      return vi.fn<Unsubscribe>()
     })
     const {
       currentUserId,
@@ -300,7 +301,7 @@ describe('useJobTimecardRecords', () => {
 
   it('loads selected-week cards and protects locally pending cards from remote echoes', () => {
     let cardUpdate!: (cards: TimecardCardRecord[]) => void
-    const stopCards = vi.fn()
+    const stopCards = vi.fn<(...args: unknown[]) => unknown>()
     subscribeTimecardCardsMock.mockImplementation((_, __, ___, onUpdate) => {
       cardUpdate = onUpdate
       return stopCards
@@ -369,17 +370,17 @@ describe('useJobTimecardRecords', () => {
     let employeeError!: (error: unknown) => void
     subscribeEmployeesMock.mockImplementation((_, onError) => {
       employeeError = onError!
-      return vi.fn()
+      return vi.fn<Unsubscribe>()
     })
     let weeksError!: (error: unknown) => void
     subscribeTimecardWeeksMock.mockImplementation((_, __, onError) => {
       weeksError = onError!
-      return vi.fn()
+      return vi.fn<Unsubscribe>()
     })
     let cardsError!: (error: unknown) => void
     subscribeTimecardCardsMock.mockImplementation((_, __, ___, ____, onError) => {
       cardsError = onError!
-      return vi.fn()
+      return vi.fn<Unsubscribe>()
     })
     const {
       onRecordsError,
@@ -422,7 +423,7 @@ describe('useJobTimecardRecords', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     subscribeTimecardCardsMock.mockImplementation((_, __, ___, ____, onError) => {
       cardsError = onError!
-      return vi.fn()
+      return vi.fn<Unsubscribe>()
     })
     const {
       onRecordsError,

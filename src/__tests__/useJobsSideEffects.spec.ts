@@ -10,8 +10,8 @@ function mountSideEffects() {
     name: 'Alpha Job',
   })
   const jobsError = ref<string | null>(null)
-  const queueDetailAutosave = vi.fn()
-  const showJobsError = vi.fn()
+  const queueDetailAutosave = vi.fn<() => void>()
+  const showJobsError = vi.fn<(message: string) => void>()
   const scope = effectScope()
 
   scope.run(() => {

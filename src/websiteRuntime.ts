@@ -1,4 +1,4 @@
-﻿import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick } from 'vue'
 import WebsiteCanvas from './components/website/WebsiteCanvas.vue'
 import { websiteRuntimeKey } from './features/website/runtimeServices'
 import type { WebsiteSite } from './features/website/types'

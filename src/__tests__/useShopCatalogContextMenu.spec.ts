@@ -59,9 +59,9 @@ function target(kind: ShopCatalogContextMenuTarget['kind']): ShopCatalogContextM
 
 function captureElement() {
   const element = document.createElement('button')
-  element.setPointerCapture = vi.fn()
-  element.hasPointerCapture = vi.fn(() => true)
-  element.releasePointerCapture = vi.fn()
+  element.setPointerCapture = vi.fn<(pointerId: number) => void>()
+  element.hasPointerCapture = vi.fn<(pointerId: number) => boolean>(() => true)
+  element.releasePointerCapture = vi.fn<(pointerId: number) => void>()
   return element
 }
 

@@ -59,20 +59,20 @@ function mountActions(options: {
   const rootBucketExpanded = ref(options.rootBucketExpanded ?? false)
   const target = ref<ShopCatalogContextMenuTarget>(options.target ?? { kind: 'root' })
 
-  const beginInlineCreate = vi.fn()
-  const beginRenameNode = vi.fn()
-  const closeContextMenu = vi.fn()
-  const collapseAllCategories = vi.fn()
-  const deleteCategoryFromContext = vi.fn()
-  const deleteItemFromContext = vi.fn()
-  const expandAllCategories = vi.fn()
-  const handleArchiveCategory = vi.fn()
-  const handleArchiveItem = vi.fn()
-  const inspectItem = vi.fn()
-  const openCreateItemMode = vi.fn()
-  const selectFolder = vi.fn()
-  const selectRoot = vi.fn()
-  const showMobileInspector = vi.fn()
+  const beginInlineCreate = vi.fn<(kind: 'category' | 'item', parentId: string | null) => void | Promise<void>>()
+  const beginRenameNode = vi.fn<(target: ShopCatalogContextMenuTarget) => void | Promise<void>>()
+  const closeContextMenu = vi.fn<() => void>()
+  const collapseAllCategories = vi.fn<() => void>()
+  const deleteCategoryFromContext = vi.fn<(categoryId: string) => void>()
+  const deleteItemFromContext = vi.fn<(itemId: string) => void>()
+  const expandAllCategories = vi.fn<() => void>()
+  const handleArchiveCategory = vi.fn<(nextActive: boolean, categoryId: string, options?: { showInspector?: boolean; }) => void | Promise<void>>()
+  const handleArchiveItem = vi.fn<(nextActive: boolean, itemId: string, options?: { showInspector?: boolean; }) => void | Promise<void>>()
+  const inspectItem = vi.fn<(item: ShopCatalogItemRecord, options?: { showInspector?: boolean; }) => void>()
+  const openCreateItemMode = vi.fn<(parentId: string | null) => void>()
+  const selectFolder = vi.fn<(categoryId: string, options?: { showInspector?: boolean; }) => void>()
+  const selectRoot = vi.fn<() => void>()
+  const showMobileInspector = vi.fn<() => void>()
 
   const result = useShopCatalogContextMenuActions({
     beginInlineCreate,
@@ -284,14 +284,14 @@ describe('useShopCatalogContextMenuActions', () => {
 
 describe('useShopCatalogContextDeleteActions', () => {
   it('selects folders, closes the menu, and starts folder deletion from context actions', () => {
-    const closeContextMenu = vi.fn()
-    const handleDeleteCategory = vi.fn()
-    const selectFolder = vi.fn()
+    const closeContextMenu = vi.fn<() => void>()
+    const handleDeleteCategory = vi.fn<() => void>()
+    const selectFolder = vi.fn<(categoryId: string, options?: { showInspector?: boolean; }) => void>()
     const deleteActions = useShopCatalogContextDeleteActions({
       closeContextMenu,
       handleDeleteCategory,
-      handleDeleteItem: vi.fn(),
-      inspectItem: vi.fn(),
+      handleDeleteItem: vi.fn<() => void>(),
+      inspectItem: vi.fn<(item: ShopCatalogItemRecord, options?: { showInspector?: boolean; }) => void>(),
       items: ref<ShopCatalogItemRecord[]>([]),
       selectFolder,
     })
@@ -305,16 +305,16 @@ describe('useShopCatalogContextDeleteActions', () => {
 
   it('inspects existing items before closing the menu and starting item deletion', () => {
     const item = makeItem({ id: 'item-drill' })
-    const closeContextMenu = vi.fn()
-    const handleDeleteItem = vi.fn()
-    const inspectItem = vi.fn()
+    const closeContextMenu = vi.fn<() => void>()
+    const handleDeleteItem = vi.fn<() => void>()
+    const inspectItem = vi.fn<(item: ShopCatalogItemRecord, options?: { showInspector?: boolean; }) => void>()
     const deleteActions = useShopCatalogContextDeleteActions({
       closeContextMenu,
-      handleDeleteCategory: vi.fn(),
+      handleDeleteCategory: vi.fn<() => void>(),
       handleDeleteItem,
       inspectItem,
       items: ref([item]),
-      selectFolder: vi.fn(),
+      selectFolder: vi.fn<(categoryId: string, options?: { showInspector?: boolean; }) => void>(),
     })
 
     deleteActions.deleteItemFromContext('item-drill')
@@ -325,16 +325,16 @@ describe('useShopCatalogContextDeleteActions', () => {
   })
 
   it('still closes the menu and starts item deletion when the item is already missing', () => {
-    const closeContextMenu = vi.fn()
-    const handleDeleteItem = vi.fn()
-    const inspectItem = vi.fn()
+    const closeContextMenu = vi.fn<() => void>()
+    const handleDeleteItem = vi.fn<() => void>()
+    const inspectItem = vi.fn<(item: ShopCatalogItemRecord, options?: { showInspector?: boolean; }) => void>()
     const deleteActions = useShopCatalogContextDeleteActions({
       closeContextMenu,
-      handleDeleteCategory: vi.fn(),
+      handleDeleteCategory: vi.fn<() => void>(),
       handleDeleteItem,
       inspectItem,
       items: ref<ShopCatalogItemRecord[]>([]),
-      selectFolder: vi.fn(),
+      selectFolder: vi.fn<(categoryId: string, options?: { showInspector?: boolean; }) => void>(),
     })
 
     deleteActions.deleteItemFromContext('item-missing')

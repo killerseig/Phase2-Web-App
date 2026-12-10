@@ -37,10 +37,10 @@ const deleteItemAction: Extract<ShopCatalogConfirmAction, { kind: 'delete-item' 
 
 function mountDispatcher(action: ShopCatalogConfirmAction | null) {
   const catalogConfirmAction = ref<ShopCatalogConfirmAction | null>(action)
-  const confirmArchiveCategory = vi.fn(async () => {})
-  const confirmArchiveItem = vi.fn(async () => {})
-  const confirmDeleteCategory = vi.fn(async () => {})
-  const confirmDeleteItem = vi.fn(async () => {})
+  const confirmArchiveCategory = vi.fn<(action: Extract<ShopCatalogConfirmAction, { kind: "archive-category"; }>) => Promise<void>>(async () => {})
+  const confirmArchiveItem = vi.fn<(action: Extract<ShopCatalogConfirmAction, { kind: "archive-item"; }>) => Promise<void>>(async () => {})
+  const confirmDeleteCategory = vi.fn<(action: Extract<ShopCatalogConfirmAction, { kind: "delete-category"; }>) => Promise<void>>(async () => {})
+  const confirmDeleteItem = vi.fn<(action: Extract<ShopCatalogConfirmAction, { kind: "delete-item"; }>) => Promise<void>>(async () => {})
   const dispatcher = useShopCatalogConfirmDispatcher({
     catalogConfirmAction,
     confirmArchiveCategory,

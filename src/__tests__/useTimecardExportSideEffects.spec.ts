@@ -61,8 +61,8 @@ function mountSideEffects(options: {
 } = {}) {
   const jobs = ref<JobRecord[]>(options.jobs ?? [makeJob()])
   const orderedCards = ref<TimecardCardRecord[]>(options.cards ?? [makeCard()])
-  const redecorateLoadedCards = vi.fn()
-  const syncSelectedCardFromVisibleCards = vi.fn()
+  const redecorateLoadedCards = vi.fn<() => void>()
+  const syncSelectedCardFromVisibleCards = vi.fn<(...args: unknown[]) => unknown>()
   const scope = effectScope()
 
   scope.run(() => {

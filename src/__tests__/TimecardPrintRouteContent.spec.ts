@@ -38,7 +38,7 @@ const TimecardPrintCardStub = {
 describe('TimecardPrintRouteContent', () => {
   it('renders the print toolbar, document shell, stored cards, and one-card empty slot', async () => {
     const card = makePrintCard()
-    const triggerPrint = vi.fn()
+    const triggerPrint = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mount(TimecardPrintRouteContent, {
       global: {
         stubs: {
@@ -77,7 +77,7 @@ describe('TimecardPrintRouteContent', () => {
         loadError: 'No timecard export data was found.',
         pagedCards: [],
         payload: null,
-        triggerPrint: vi.fn(),
+        triggerPrint: vi.fn<(...args: unknown[]) => unknown>(),
       },
     })
 

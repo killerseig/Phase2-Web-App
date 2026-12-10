@@ -101,14 +101,14 @@ describe('custom widgets', () => {
       '<a href="{{url}}">x</a>',
       '<svg onload="bad()"></svg>',
     ])
-      expect(() => validateCustomCode(code, '')).toThrow()
+      expect(() => validateCustomCode(code, '')).toThrow(/(?:Code images use embedded PNG, JPEG or WebP data\. Use visual widgets for library images\.|Use an HTTPS, email, phone or website link in href\.|Use quoted HTML attributes\. Event handlers and inline styles are not supported; place styles in CSS\.|Use static HTML elements; scripts, forms, embedded pages, and document tags are not supported\.)/)
     for (const css of [
       '@import "https://example.com";',
       'p{background:url(https://example.com)}',
       '</style><script>bad()</script>',
       'p{background:u\\72l(test)}',
     ])
-      expect(() => validateCustomCode('<p>Safe</p>', css)).toThrow()
+      expect(() => validateCustomCode('<p>Safe</p>', css)).toThrow('Widget CSS cannot load external resources or contain HTML.')
     expect(() =>
       validateCustomCode(
         '<section><h2 class="title">Welcome</h2><a href="/website">Home</a></section>',

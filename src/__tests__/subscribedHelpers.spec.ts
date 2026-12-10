@@ -10,10 +10,10 @@ interface TestRecord {
 
 describe('useSubscribedRecords', () => {
   it('starts with loading state, accepts record updates, and calls update hooks', () => {
-    const unsubscribe = vi.fn()
-    const onUpdate = vi.fn()
+    const unsubscribe = vi.fn<() => void>()
+    const onUpdate = vi.fn<() => void>()
     let emitRecords: (records: TestRecord[]) => void = () => {}
-    const subscriber = vi.fn((next: (records: TestRecord[]) => void) => {
+    const subscriber = vi.fn<(next: (records: TestRecord[]) => void) => () => void>((next: (records: TestRecord[]) => void) => {
       emitRecords = next
       return unsubscribe
     })
@@ -38,10 +38,10 @@ describe('useSubscribedRecords', () => {
   })
 
   it('stops existing subscriptions before restarting or stopping explicitly', () => {
-    const firstUnsubscribe = vi.fn()
-    const secondUnsubscribe = vi.fn()
-    const subscriber = vi
-      .fn()
+    const firstUnsubscribe = vi.fn<() => void>()
+    const secondUnsubscribe = vi.fn<() => void>()
+    const subscriber = vi.fn<Parameters<typeof useSubscribedRecords<TestRecord>>[0]>()
+    subscriber
       .mockReturnValueOnce(firstUnsubscribe)
       .mockReturnValueOnce(secondUnsubscribe)
     const subscription = useSubscribedRecords<TestRecord>(subscriber, {
@@ -63,12 +63,12 @@ describe('useSubscribedRecords', () => {
   })
 
   it('normalizes callback and synchronous subscriber failures', () => {
-    const onError = vi.fn()
+    const onError = vi.fn<() => void>()
     let emitError: (error: unknown) => void = () => {}
-    const callbackFailureSubscriber = vi.fn(
+    const callbackFailureSubscriber = vi.fn<(_next: (records: TestRecord[]) => void, error?: ((caughtError: unknown) => void) | undefined) => () => void>(
       (_next: (records: TestRecord[]) => void, error?: (caughtError: unknown) => void) => {
         emitError = error ?? (() => {})
-        return vi.fn()
+        return vi.fn<() => void>()
       },
     )
     const callbackFailure = useSubscribedRecords<TestRecord>(callbackFailureSubscriber, {
@@ -104,10 +104,10 @@ describe('useSubscribedRecords', () => {
 
   it('clears previous errors when a subscription restarts', () => {
     let emitError: (error: unknown) => void = () => {}
-    const subscriber = vi.fn(
+    const subscriber = vi.fn<(_next: (records: TestRecord[]) => void, error?: ((caughtError: unknown) => void) | undefined) => () => void>(
       (_next: (records: TestRecord[]) => void, error?: (caughtError: unknown) => void) => {
         emitError = error ?? (() => {})
-        return vi.fn()
+        return vi.fn<() => void>()
       },
     )
     const subscription = useSubscribedRecords<TestRecord>(subscriber, {
@@ -127,10 +127,10 @@ describe('useSubscribedRecords', () => {
 
 describe('useSubscribedValue', () => {
   it('starts with an initial value, accepts updates, and calls update hooks', () => {
-    const unsubscribe = vi.fn()
-    const onUpdate = vi.fn()
+    const unsubscribe = vi.fn<() => void>()
+    const onUpdate = vi.fn<() => void>()
     let emitValue: (value: string) => void = () => {}
-    const subscriber = vi.fn((next: (value: string) => void) => {
+    const subscriber = vi.fn<(next: (value: string) => void) => () => void>((next: (value: string) => void) => {
       emitValue = next
       return unsubscribe
     })
@@ -152,10 +152,10 @@ describe('useSubscribedValue', () => {
   })
 
   it('stops existing value subscriptions before restarting or stopping explicitly', () => {
-    const firstUnsubscribe = vi.fn()
-    const secondUnsubscribe = vi.fn()
-    const subscriber = vi
-      .fn()
+    const firstUnsubscribe = vi.fn<() => void>()
+    const secondUnsubscribe = vi.fn<() => void>()
+    const subscriber = vi.fn<Parameters<typeof useSubscribedValue<{ count: number }>>[0]>()
+    subscriber
       .mockReturnValueOnce(firstUnsubscribe)
       .mockReturnValueOnce(secondUnsubscribe)
     const subscription = useSubscribedValue(
@@ -181,12 +181,12 @@ describe('useSubscribedValue', () => {
   })
 
   it('normalizes value callback and synchronous subscriber failures', () => {
-    const onError = vi.fn()
+    const onError = vi.fn<() => void>()
     let emitError: (error: unknown) => void = () => {}
-    const callbackFailureSubscriber = vi.fn(
+    const callbackFailureSubscriber = vi.fn<(_next: (value: string) => void, error?: ((caughtError: unknown) => void) | undefined) => () => void>(
       (_next: (value: string) => void, error?: (caughtError: unknown) => void) => {
         emitError = error ?? (() => {})
-        return vi.fn()
+        return vi.fn<() => void>()
       },
     )
     const callbackFailure = useSubscribedValue(callbackFailureSubscriber, 'initial', {
@@ -224,10 +224,10 @@ describe('useSubscribedValue', () => {
 
   it('clears value subscription errors when restarted', () => {
     let emitError: (error: unknown) => void = () => {}
-    const subscriber = vi.fn(
+    const subscriber = vi.fn<(_next: (value: string) => void, error?: ((caughtError: unknown) => void) | undefined) => () => void>(
       (_next: (value: string) => void, error?: (caughtError: unknown) => void) => {
         emitError = error ?? (() => {})
-        return vi.fn()
+        return vi.fn<() => void>()
       },
     )
     const subscription = useSubscribedValue(subscriber, 'initial', {

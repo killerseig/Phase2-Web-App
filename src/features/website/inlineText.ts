@@ -55,7 +55,7 @@ export function inlineDocument(text: string, format?: string, rich?: RichTextNod
           }),
   }
 }
-const escapeText = (text: string) => text.replace(/[\\*\[\]#.-]/g, '\\$&')
+const escapeText = (text: string) => text.replace(/[\\*[\]#.-]/g, '\\$&')
 
 // Share mark boundaries across adjacent text runs, including overlapping bold/italic.
 function markedText(nodes: JSONContent[], depth = 0): string {

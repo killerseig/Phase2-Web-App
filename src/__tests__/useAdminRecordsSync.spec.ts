@@ -12,15 +12,15 @@ import { subscribeUsers } from '@/services/users'
 import type { EmployeeRecord, JobRecord, UserProfile } from '@/types/domain'
 
 vi.mock('@/services/employees', () => ({
-  subscribeEmployees: vi.fn(),
+  subscribeEmployees: vi.fn<typeof import("@/services/employees")["subscribeEmployees"]>(),
 }))
 
 vi.mock('@/services/jobs', () => ({
-  subscribeVisibleJobs: vi.fn(),
+  subscribeVisibleJobs: vi.fn<typeof import("@/services/jobs")["subscribeVisibleJobs"]>(),
 }))
 
 vi.mock('@/services/users', () => ({
-  subscribeUsers: vi.fn(),
+  subscribeUsers: vi.fn<typeof import("@/services/users")["subscribeUsers"]>(),
 }))
 
 const subscribeEmployeesMock = vi.mocked(subscribeEmployees)
@@ -83,19 +83,19 @@ function makeUser(overrides: Partial<UserProfile> = {}): UserProfile {
 
 function installListenerMocks() {
   subscribeEmployeesMock.mockImplementation((onUpdate, onError) => {
-    const listener = { onError, onUpdate, unsubscribe: vi.fn() }
+    const listener = { onError, onUpdate, unsubscribe: vi.fn<(...args: unknown[]) => unknown>() }
     employeeListeners.push(listener)
     return listener.unsubscribe
   })
 
   subscribeVisibleJobsMock.mockImplementation((_viewer, onUpdate, onError) => {
-    const listener = { onError, onUpdate, unsubscribe: vi.fn() }
+    const listener = { onError, onUpdate, unsubscribe: vi.fn<(...args: unknown[]) => unknown>() }
     jobListeners.push(listener)
     return listener.unsubscribe
   })
 
   subscribeUsersMock.mockImplementation((onUpdate, onError) => {
-    const listener = { onError, onUpdate, unsubscribe: vi.fn() }
+    const listener = { onError, onUpdate, unsubscribe: vi.fn<(...args: unknown[]) => unknown>() }
     userListeners.push(listener)
     return listener.unsubscribe
   })
@@ -197,19 +197,19 @@ describe('admin view synchronization composables', () => {
     const selectedUserRecord = ref<UserProfile | null>(null)
     const snapshotVersion = ref(0)
     const calls: string[] = []
-    const applyUserToDetailForm = vi.fn((user: UserProfile | null) => {
+    const applyUserToDetailForm = vi.fn<(user: UserProfile | null) => void | Promise<void>>((user: UserProfile | null) => {
       calls.push(`apply:${user?.id ?? 'none'}`)
     })
-    const clearDetailSaveTimer = vi.fn(() => calls.push('clearTimer'))
-    const queueDetailSave = vi.fn(() => calls.push('queueSave'))
-    const resetCreateForm = vi.fn(() => calls.push('resetCreate'))
-    const resetDetailJobSearchTerm = vi.fn(() => calls.push('resetSearch'))
-    const setDetailErrorMessage = vi.fn((message: string) => calls.push(`error:${message}`))
-    const setDetailInfo = vi.fn((message: string) => calls.push(`info:${message}`))
-    const startJobsSubscription = vi.fn(() => calls.push('startJobs'))
-    const startUsersSubscription = vi.fn(() => calls.push('startUsers'))
-    const stopJobsSubscription = vi.fn(() => calls.push('stopJobs'))
-    const stopUsersSubscription = vi.fn(() => calls.push('stopUsers'))
+    const clearDetailSaveTimer = vi.fn<() => void>(() => calls.push('clearTimer'))
+    const queueDetailSave = vi.fn<() => void>(() => calls.push('queueSave'))
+    const resetCreateForm = vi.fn<() => void>(() => calls.push('resetCreate'))
+    const resetDetailJobSearchTerm = vi.fn<() => void>(() => calls.push('resetSearch'))
+    const setDetailErrorMessage = vi.fn<(message: string) => void>((message: string) => calls.push(`error:${message}`))
+    const setDetailInfo = vi.fn<(message: string) => void>((message: string) => calls.push(`info:${message}`))
+    const startJobsSubscription = vi.fn<() => void>(() => calls.push('startJobs'))
+    const startUsersSubscription = vi.fn<() => void>(() => calls.push('startUsers'))
+    const stopJobsSubscription = vi.fn<() => void>(() => calls.push('stopJobs'))
+    const stopUsersSubscription = vi.fn<() => void>(() => calls.push('stopUsers'))
 
     const Component = defineComponent({
       setup() {
@@ -280,14 +280,14 @@ describe('admin view synchronization composables', () => {
     const selectedEmployeeId = ref<string | 'new'>('new')
     const selectedEmployeeRecord = ref<EmployeeRecord | null>(null)
     const calls: string[] = []
-    const applyEmployeeToDetailForm = vi.fn((employee: EmployeeRecord | null) => {
+    const applyEmployeeToDetailForm = vi.fn<(employee: EmployeeRecord | null) => void | Promise<void>>((employee: EmployeeRecord | null) => {
       calls.push(`apply:${employee?.id ?? 'none'}`)
     })
-    const resetCreateForm = vi.fn(() => calls.push('resetCreate'))
-    const setDetailErrorMessage = vi.fn((message: string) => calls.push(`error:${message}`))
-    const setDetailInfo = vi.fn((message: string) => calls.push(`info:${message}`))
-    const startEmployeesSubscription = vi.fn(() => calls.push('startEmployees'))
-    const stopEmployeesSubscription = vi.fn(() => calls.push('stopEmployees'))
+    const resetCreateForm = vi.fn<() => void>(() => calls.push('resetCreate'))
+    const setDetailErrorMessage = vi.fn<(message: string) => void>((message: string) => calls.push(`error:${message}`))
+    const setDetailInfo = vi.fn<(message: string) => void>((message: string) => calls.push(`info:${message}`))
+    const startEmployeesSubscription = vi.fn<() => void>(() => calls.push('startEmployees'))
+    const stopEmployeesSubscription = vi.fn<() => void>(() => calls.push('stopEmployees'))
 
     const Component = defineComponent({
       setup() {

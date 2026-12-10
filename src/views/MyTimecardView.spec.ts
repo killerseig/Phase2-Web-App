@@ -13,12 +13,12 @@ const state = vi.hoisted(() => ({
     activeJobs: Array<{ id: string; code: string; name: string }>
     subscribeVisibleJobs: () => void
   },
-  request: vi.fn(),
+  request: vi.fn<(data: { personalAction?: string; requestId?: string }) => Promise<unknown>>(),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => state.auth }))
 vi.mock('@/stores/jobs', () => ({ useJobsStore: () => state.jobs }))
 vi.mock('@/services/personalTimecard', () => ({ personalTimecardRequest: state.request }))
-vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn() }))
+vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn<typeof import("vue-router")["onBeforeRouteLeave"]>() }))
 const saved = () => ({
   state: 'ready',
   employeeName: 'Synthetic Employee',
@@ -59,7 +59,7 @@ beforeEach(() => {
       { id: 'job-a', code: '100', name: 'First job' },
       { id: 'job-b', code: '200', name: 'Second job' },
     ],
-    subscribeVisibleJobs: vi.fn(),
+    subscribeVisibleJobs: vi.fn<(...args: unknown[]) => unknown>(),
   })
   state.request.mockReset()
   state.request.mockImplementation(data => Promise.resolve(data.personalAction === 'context' ? context() : saved()))

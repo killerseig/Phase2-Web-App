@@ -41,14 +41,14 @@ function mountInteractions(options: {
   consumeSuppressedClick?: boolean
   items?: ShopCatalogItemRecord[]
 } = {}) {
-  const clearDragState = vi.fn()
-  const closeContextMenu = vi.fn()
-  const consumeSuppressedClick = vi.fn(() => options.consumeSuppressedClick ?? false)
-  const inspectItem = vi.fn()
-  const selectFolder = vi.fn()
-  const selectRoot = vi.fn()
-  const toggleCategoryExpanded = vi.fn()
-  const toggleRootBucketExpanded = vi.fn()
+  const clearDragState = vi.fn<() => void>()
+  const closeContextMenu = vi.fn<() => void>()
+  const consumeSuppressedClick = vi.fn<(event: MouseEvent) => boolean>(() => options.consumeSuppressedClick ?? false)
+  const inspectItem = vi.fn<(item: ShopCatalogItemRecord, options?: { showInspector?: boolean; }) => void>()
+  const selectFolder = vi.fn<(categoryId: string, options?: { showInspector?: boolean; ensureExpanded?: boolean; }) => void>()
+  const selectRoot = vi.fn<() => void>()
+  const toggleCategoryExpanded = vi.fn<(categoryId: string) => void>()
+  const toggleRootBucketExpanded = vi.fn<() => void>()
 
   const interactions = useShopCatalogTreeInteractions({
     clearDragState,
@@ -76,8 +76,8 @@ function mountInteractions(options: {
 }
 
 function mountContextMenuTargets() {
-  const beginLongPress = vi.fn()
-  const openContextMenu = vi.fn()
+  const beginLongPress = vi.fn<(event: PointerEvent, target: ShopCatalogContextMenuTarget) => void>()
+  const openContextMenu = vi.fn<(event: MouseEvent, target: ShopCatalogContextMenuTarget) => void>()
   const targets = useShopCatalogContextMenuTargets({
     beginLongPress,
     openContextMenu,

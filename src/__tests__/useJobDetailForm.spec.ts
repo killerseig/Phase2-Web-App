@@ -1,3 +1,4 @@
+import type { JobFormState } from '@/features/jobs/jobViewHelpers'
 import { reactive, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -47,7 +48,7 @@ function mountDetailForm(options: {
     timecards: 'pending time',
     shopOrders: 'pending shop',
   })
-  const persistJobDetail = vi.fn().mockResolvedValue(true)
+  const persistJobDetail = vi.fn<(job: JobRecord, form: JobFormState) => Promise<boolean>>().mockResolvedValue(true)
   const detailErrors: string[] = []
   const detailInfos: string[] = []
 

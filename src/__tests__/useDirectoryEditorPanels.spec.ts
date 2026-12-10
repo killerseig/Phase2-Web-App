@@ -50,7 +50,7 @@ describe('useDirectoryEditorPanels', () => {
 
   it('opens create mode, selects the create sentinel, and runs create cleanup', () => {
     const selectedId = ref<string | 'new' | null>('user-1')
-    const onCreateMode = vi.fn()
+    const onCreateMode = vi.fn<(...args: unknown[]) => unknown>()
     const panels = useDirectoryEditorPanels<string | 'new' | null, string>({
       createSelection: 'new',
       selectedId,

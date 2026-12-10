@@ -5,7 +5,7 @@ import type { WebsiteSite } from './types'
 import { useWebsiteAutosave } from './useWebsiteAutosave'
 
 const wrappers: VueWrapper[] = []
-function setup(save = vi.fn(async () => ({ version: 2 })), account = 'project:admin') {
+function setup(save = vi.fn<() => Promise<{ version: number; }>>(async () => ({ version: 2 })), account = 'project:admin') {
   const site = ref<WebsiteSite>({ name: 'Initial', accent: '#174878', pages: [] })
   const saved = ref(JSON.stringify(site.value))
   const version = ref(1)
@@ -68,7 +68,7 @@ describe('website draft autosave', () => {
   })
   it('does not mark edits typed during an in-flight save as saved', async () => {
     let finish!: (value: { version: number }) => void
-    const save = vi.fn(
+    const save = vi.fn<() => Promise<{ version: number; }>>(
       () =>
         new Promise<{ version: number }>((resolve) => {
           finish = resolve
@@ -100,9 +100,8 @@ describe('website draft autosave', () => {
     expect(resumed.save).not.toHaveBeenCalled()
   })
   it('retries connection failures and saves when online again', async () => {
-    const save = vi
-      .fn()
-      .mockRejectedValueOnce({ code: 'functions/unavailable' })
+    const save = vi.fn<() => Promise<{ version: number }>>()
+    save.mockRejectedValueOnce({ code: 'functions/unavailable' })
       .mockResolvedValue({ version: 2 })
     const state = setup(save)
     state.site.value.name = 'Retry edit'
@@ -115,7 +114,7 @@ describe('website draft autosave', () => {
     expect(state.autosave.problem.value).toBe('')
   })
   it('pauses version conflicts without losing the recovery copy', async () => {
-    const save = vi.fn().mockRejectedValue({ code: 'functions/aborted' })
+    const save = vi.fn<() => Promise<{ version: number }>>().mockRejectedValue({ code: 'functions/aborted' })
     const state = setup(save)
     state.site.value.name = 'Conflicting work'
     await vi.advanceTimersByTimeAsync(3100)

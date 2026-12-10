@@ -27,6 +27,16 @@ const images: Record<string, { path: string; contentType: string }> = {
   'site-planning': { path: 'src/assets/images/site/planning.jpg', contentType: 'image/jpeg' },
 }
 
+async function captureChromiumPreview(page: Page, project: string, path: string, resetScroll = false) {
+  if (project !== 'chromium') return
+  if (resetScroll) await page.locator('.preview-scroll').evaluate(element => element.scrollTo(0, 0))
+  await page.screenshot({ path })
+}
+
+function tabletCardGroups(page: Page, width: number) {
+  return width === 820 ? page.locator('.custom-card-trio').all() : []
+}
+
 test('Fit keeps text controls reachable at the top edge of the page', async ({
   page,
 }, testInfo) => {
@@ -478,10 +488,7 @@ test('manual zoom preserves magnification until Fit is requested', async ({ page
       )
     }
     previousType = currentType
-    if (testInfo.project.name === 'chromium') {
-      await page.locator('.preview-scroll').evaluate((element) => element.scrollTo(0, 0))
-      await page.screenshot({ path: `.security-work/preview-same-scale-${device.key}.png` })
-    }
+    await captureChromiumPreview(page, testInfo.project.name, `.security-work/preview-same-scale-${device.key}.png`, true)
   }
   await controls.getByRole('button', { name: 'Desktop', exact: true }).click()
   await expect(preview).toHaveCSS('width', '1080px')
@@ -566,11 +573,7 @@ test('device screens have fixed heights, scroll internally and restart at the to
     await page.getByRole('button', { name: 'Company /company', exact: true }).click()
     await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(0)
     await page.getByRole('button', { name: 'Home /home', exact: true }).click()
-    if (testInfo.project.name === 'chromium') {
-      await page.screenshot({
-        path: `.security-work/device-screen-${device.label.toLowerCase()}.png`,
-      })
-    }
+    await captureChromiumPreview(page, testInfo.project.name, `.security-work/device-screen-${device.label.toLowerCase()}.png`)
   }
   // Keyboard users can scroll the screen without moving the surrounding application.
   await viewport.focus()
@@ -706,14 +709,12 @@ for (const width of [1440, 820, 390]) {
       }
       await expect.poll(() => page.evaluate(() =>
         document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
-      if (width === 820) {
-        for (const group of await page.locator('.custom-card-trio').all()) {
+      for (const group of await tabletCardGroups(page, width)) {
           const cards = await group.locator('.custom-detail-card').evaluateAll((elements) =>
             elements.map((el) => ({ y: el.getBoundingClientRect().y, width: el.getBoundingClientRect().width })))
           expect(cards).toHaveLength(3)
           expect(Math.max(...cards.map((card) => card.y)) - Math.min(...cards.map((card) => card.y))).toBeLessThan(1)
           expect(cards.every((card) => card.width > 200)).toBe(true)
-        }
       }
       await page.evaluate(() => window.scrollTo(0, 0))
       await page.screenshot({ path: testInfo.outputPath(`${entry.slug}-${width}.png`), fullPage: true, animations: 'disabled' })

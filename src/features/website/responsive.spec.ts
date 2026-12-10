@@ -40,7 +40,7 @@ describe('page CSS', () => {
     '.widget { .widget-title {color: red;} }',
     '/* unclosed',
   ])('rejects unsupported or unsafe CSS: %s', (source) => {
-    expect(() => compilePageCss(source, 'x')).toThrow()
+    expect(() => compilePageCss(source, 'x')).toThrow(/(?:Close the CSS comment with \*\/\.|Line 1: CSS nesting is unsupported; write separate rules\.|Line 1: Close the CSS parentheses\.|Line 1: Close the CSS rule with \}\.|Line 1: Expected a selector followed by \{ declarations \}\.|Line 1: Invalid value for background\.|Line 1: Media widths must be between 1 and 4000 pixels\.|Line 1: Unsupported CSS property: position\.|Line 1: Unsupported CSS property: transform\.|Line 1: Use @media \(max-width: 767px\) or a min\/max-width range; other at-rules are unsupported\.|Line 1: Use template classes or a custom- class\. Only :hover and :focus-visible are supported\.|Use plain CSS without HTML or escape sequences\.)/)
   })
   it('reports line numbers and limits input and rule count', () => {
     expect(() => compilePageCss('\n\nbody {color:red}', 'x')).toThrow('Line 3')

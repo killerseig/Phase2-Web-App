@@ -8,10 +8,10 @@ import { createShopCatalogItem, createShopCategory, updateShopCatalogItem, updat
 import type { ShopCatalogItemRecord, ShopCategoryRecord } from '@/types/domain'
 
 vi.mock('@/services/shopCatalog', () => ({
-  createShopCatalogItem: vi.fn(),
-  createShopCategory: vi.fn(),
-  updateShopCatalogItem: vi.fn(),
-  updateShopCategory: vi.fn(),
+  createShopCatalogItem: vi.fn<typeof import("@/services/shopCatalog")["createShopCatalogItem"]>(),
+  createShopCategory: vi.fn<typeof import("@/services/shopCatalog")["createShopCategory"]>(),
+  updateShopCatalogItem: vi.fn<typeof import("@/services/shopCatalog")["updateShopCatalogItem"]>(),
+  updateShopCategory: vi.fn<typeof import("@/services/shopCatalog")["updateShopCategory"]>(),
 }))
 
 const createShopCatalogItemMock = vi.mocked(createShopCatalogItem)
@@ -79,32 +79,32 @@ function mountInlineActions(options: {
   const expandedCategoryIds = ref<string[]>(['cat-tools'])
   const rootBucketExpanded = ref(false)
   const selectedInspectorKey = ref('root')
-  const cancelInlineCreate = vi.fn(() => {
+  const cancelInlineCreate = vi.fn<() => void>(() => {
     createState.key = null
     createState.kind = null
     createState.parentId = null
     createState.value = ''
     createState.saving = false
   })
-  const cancelRename = vi.fn(() => {
+  const cancelRename = vi.fn<() => void>(() => {
     renameState.key = null
     renameState.value = ''
     renameState.saving = false
   })
-  const closeContextMenu = vi.fn()
-  const ensureExpandedToCategory = vi.fn()
-  const focusInlineInput = vi.fn(() => Promise.resolve())
-  const inspectItem = vi.fn()
-  const prepareCreateItemForm = vi.fn()
-  const selectFolder = vi.fn()
-  const showInspectorPanel = vi.fn()
-  const startInlineCreate = vi.fn((kind: 'category' | 'item', parentId: string | null) => {
+  const closeContextMenu = vi.fn<() => void>()
+  const ensureExpandedToCategory = vi.fn<(categoryId: string | null) => void>()
+  const focusInlineInput = vi.fn<(options?: { select?: boolean; }) => Promise<void>>(() => Promise.resolve())
+  const inspectItem = vi.fn<(item: ShopCatalogItemRecord, options?: { showInspector?: boolean; }) => void>()
+  const prepareCreateItemForm = vi.fn<(categoryId: string | null) => void>()
+  const selectFolder = vi.fn<(categoryId: string, options?: { showInspector?: boolean; }) => void>()
+  const showInspectorPanel = vi.fn<() => void>()
+  const startInlineCreate = vi.fn<(kind: "category" | "item", parentId: string | null) => void>((kind: 'category' | 'item', parentId: string | null) => {
     createState.kind = kind
     createState.parentId = parentId
     createState.key = `draft-${kind}:test`
     createState.value = ''
   })
-  const startInlineRename = vi.fn((key: ShopCatalogTreeNode['key'], value: string) => {
+  const startInlineRename = vi.fn<(key: ShopCatalogTreeNode["key"], value: string) => void>((key: ShopCatalogTreeNode['key'], value: string) => {
     renameState.key = key
     renameState.value = value
   })

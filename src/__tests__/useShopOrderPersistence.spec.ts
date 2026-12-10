@@ -6,7 +6,7 @@ import { updateShopOrderRecord } from '@/services/shopOrders'
 import type { ShopOrderItemRecord, ShopOrderRecord } from '@/types/domain'
 
 vi.mock('@/services/shopOrders', () => ({
-  updateShopOrderRecord: vi.fn(),
+  updateShopOrderRecord: vi.fn<typeof import("@/services/shopOrders")["updateShopOrderRecord"]>(),
 }))
 
 const updateShopOrderRecordMock = vi.mocked(updateShopOrderRecord)

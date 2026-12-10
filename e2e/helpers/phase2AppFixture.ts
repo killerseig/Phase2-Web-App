@@ -3,7 +3,7 @@ import type {
   DailyLogRecord,
   EmployeeRecord,
   GlobalNotificationRecipients,
-  NotificationRecipients,
+
   ShopCatalogItemRecord,
   ShopCategoryRecord,
   ShopOrderRecord,

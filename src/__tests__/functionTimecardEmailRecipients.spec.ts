@@ -22,7 +22,7 @@ vi.mock('../../functions/src/emailService', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../functions/src/emailService')>(),
   isEmailEnabled: () => true,
   buildTimecardsEmail: () => '<p>Timecards</p>',
-  sendEmail: vi.fn(async () => undefined),
+  sendEmail: vi.fn<typeof import("../../functions/src/emailService")["sendEmail"]>(async () => undefined),
 }))
 
 describe('submitted timecard email recipients', () => {

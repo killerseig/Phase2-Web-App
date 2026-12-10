@@ -37,7 +37,7 @@ describe('website shared design', () => {
       { lineHeight: 3 },
       { css: '*{}' },
     ])
-      expect(() => validateTheme(value)).toThrow()
+      expect(() => validateTheme(value)).toThrow(/(?:Check default flow spacing\.|Check flow content width\.|Check line height\.|Choose a six-digit hex color\.|Choose a supported website font\.|Unknown website design setting\.)/)
     expect(themeStyle(undefined)).toEqual({})
     expect(themeStyle({ spacing: 20 })['--site-spacing']).toBe('20px')
   })

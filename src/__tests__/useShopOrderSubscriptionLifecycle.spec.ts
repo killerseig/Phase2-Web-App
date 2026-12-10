@@ -9,14 +9,14 @@ let activeWrapper: VueWrapper | null = null
 function mountLifecycle(jobId: Ref<string | null>) {
   activeWrapper?.unmount()
 
-  const clearOrderItemNoteDrafts = vi.fn()
-  const clearOrderMetaSaveTimer = vi.fn()
-  const startOrdersSubscription = vi.fn()
-  const stopCatalogRecords = vi.fn()
-  const stopOrdersSubscription = vi.fn()
-  const stopRouteJobSubscription = vi.fn()
-  const subscribeCatalogRecords = vi.fn()
-  const subscribeRouteJob = vi.fn()
+  const clearOrderItemNoteDrafts = vi.fn<() => void>()
+  const clearOrderMetaSaveTimer = vi.fn<() => void>()
+  const startOrdersSubscription = vi.fn<() => void>()
+  const stopCatalogRecords = vi.fn<() => void>()
+  const stopOrdersSubscription = vi.fn<() => void>()
+  const stopRouteJobSubscription = vi.fn<() => void>()
+  const subscribeCatalogRecords = vi.fn<() => void>()
+  const subscribeRouteJob = vi.fn<() => void>()
 
   const Harness = defineComponent({
     name: 'ShopOrderLifecycleHarness',

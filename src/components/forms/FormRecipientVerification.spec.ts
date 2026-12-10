@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import type { FormRecord } from '../../../functions/src/formModel'
-const api = vi.hoisted(() => vi.fn())
+const api = vi.hoisted(() => vi.fn<(...args: Parameters<typeof import('@/services/forms').formApi>) => Promise<unknown>>())
 vi.mock('@/services/forms', () => ({ formApi: api }))
 import FormRecipientVerification from './FormRecipientVerification.vue'
 const email = 'recipient@example.invalid'
 function record(): FormRecord { return { id: 'public-test-record', templateId: 'public-test-template', templateVersion: 1, ownerUid: '', revision: 1, status: 'draft', createdAt: 1, updatedAt: 1, definition: { title: 'Synthetic public response', description: '', recipients: [], version: 1, createdAt: '', fields: [{ id: 'recipients', kind: 'recipients', label: 'Recipients', required: false, options: [] }] }, answers: { recipients: [email] } } }
 let wrapper: VueWrapper
-function render(prepare = vi.fn(async () => true)) { const saved = record(); wrapper = mount(FormRecipientVerification, { attachTo: document.body, props: { record: saved, answers: saved.answers, capability: 'a'.repeat(64), prepare } }); return prepare }
+function render(prepare = vi.fn<() => Promise<boolean>>(async () => true)) { const saved = record(); wrapper = mount(FormRecipientVerification, { attachTo: document.body, props: { record: saved, answers: saved.answers, capability: 'a'.repeat(64), prepare } }); return prepare }
 const request = () => wrapper.get('[aria-label="Request approval code for ' + email + '"]')
 const code = () => wrapper.get('[aria-label="Approval code for ' + email + '"]')
 const verify = () => wrapper.get('[aria-label="Verify approval code for ' + email + '"]')
@@ -16,7 +16,7 @@ afterEach(() => wrapper?.unmount())
 
 describe('public recipient approval UI', () => {
   it('does not request mail automatically and stops if saving fails', async () => {
-    const prepare = render(vi.fn(async () => false))
+    const prepare = render(vi.fn<() => Promise<false>>(async () => false))
     expect(api).not.toHaveBeenCalled()
     await request().trigger('click'); await flushPromises()
     expect(prepare).toHaveBeenCalledOnce(); expect(api).not.toHaveBeenCalled()
@@ -79,7 +79,7 @@ describe('public recipient approval UI', () => {
     expect(api.mock.calls.at(-1)![1]).toMatchObject({ id: 'different-record', publicCapability: 'b'.repeat(64) })
   })
   it('uses current unsaved addresses, ignores removed addresses and handles nested recipients', async () => {
-    render(vi.fn(async () => false)); await wrapper.setProps({ answers: { recipients: ['new@example.invalid'] } })
+    render(vi.fn<() => Promise<false>>(async () => false)); await wrapper.setProps({ answers: { recipients: ['new@example.invalid'] } })
     expect(wrapper.text()).toContain('new@example.invalid'); expect(wrapper.text()).not.toContain(email)
     await wrapper.setProps({ record: { ...record(), definition: { ...record().definition, fields: [{ id: 'sites', kind: 'repeat', label: 'Sites', required: false, options: [], fields: record().definition.fields }] } }, answers: { sites: [{ instanceId: 'north', answers: { recipients: [email] } }] } })
     expect(wrapper.text()).toContain(email)

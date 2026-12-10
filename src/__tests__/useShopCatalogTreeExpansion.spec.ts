@@ -25,7 +25,7 @@ function mountExpansion(options: {
     makeCategory({ id: 'cat-archived', name: 'Archived', active: false }),
   ])
   const showArchived = ref(options.showArchived ?? false)
-  const closeContextMenu = vi.fn()
+  const closeContextMenu = vi.fn<(...args: unknown[]) => unknown>()
   const categoriesById = computed(() => new Map(
     categories.value.map((category) => [category.id, category]),
   ))

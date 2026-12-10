@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 const { callable, invoke, services, config } = vi.hoisted(() => ({
-  callable: vi.fn(),
-  invoke: vi.fn(),
+  callable: vi.fn<(...args: unknown[]) => unknown>(),
+  invoke: vi.fn<(...args: unknown[]) => unknown>(),
   services: { functions: { name: 'existing-authenticated-functions-client' } },
   config: { configured: true },
 }))

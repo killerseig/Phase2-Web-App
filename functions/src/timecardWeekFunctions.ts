@@ -1,3 +1,5 @@
+import type { DocumentData } from 'firebase-admin/firestore'
+import { serializeFirestoreRecord } from './utils'
 import { createHash } from 'node:crypto'
 import {
   FieldValue,
@@ -72,7 +74,7 @@ interface ListTimecardWeeksInput {
 
 interface CallableRequestLike {
   auth?: { uid: string } | null
-  data?: any
+  data?: DocumentData
 }
 
 const SUBMITTED_WEEK_LOCKED_MESSAGE = 'Week has already been submitted and can no longer be changed.'
@@ -269,7 +271,7 @@ function canReadTimecardWeekHeaderForJob(
 
 function canReadTimecardWeekCardsForJob(
   user: CurrentFunctionUser,
-  week: any,
+  week: DocumentData,
   jobId: string,
   job: Awaited<ReturnType<typeof getJobDetails>>,
 ) {
@@ -278,37 +280,21 @@ function canReadTimecardWeekCardsForJob(
   return text(week?.status) === 'submitted' && canViewSubmittedWeekForJob(user, jobId, job)
 }
 
-function serializeFirestoreValue(value: any): any {
-  if (value === null || value === undefined) return value
-  if (typeof value?.toDate === 'function') {
-    return value.toDate().toISOString()
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => serializeFirestoreValue(entry))
-  }
-  if (typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, serializeFirestoreValue(entry)]),
-    )
-  }
-  return value
-}
-
-function normalizeWeekForResponse(doc: QueryDocumentSnapshot | DocumentSnapshot) {
+function normalizeWeekForResponse(doc: QueryDocumentSnapshot | DocumentSnapshot): DocumentData {
   return {
     id: doc.id,
-    ...serializeFirestoreValue(doc.data() || {}),
+    ...serializeFirestoreRecord(doc.data() || {}),
   }
 }
 
 function normalizeCardForResponse(doc: QueryDocumentSnapshot | DocumentSnapshot) {
   return {
     id: doc.id,
-    ...serializeFirestoreValue(doc.data() || {}),
+    ...serializeFirestoreRecord(doc.data() || {}),
   }
 }
 
-function sortWeekResponses(weeks: any[]) {
+function sortWeekResponses(weeks: DocumentData[]) {
   return weeks.slice().sort((left, right) => (
     text(right.weekEndDate).localeCompare(text(left.weekEndDate))
     || Number(text(right.status) === 'submitted') - Number(text(left.status) === 'submitted')
@@ -317,7 +303,7 @@ function sortWeekResponses(weeks: any[]) {
   ))
 }
 
-function sortCardResponses(cards: any[]) {
+function sortCardResponses(cards: DocumentData[]) {
   return cards.slice().sort((left, right) => (
     numberOrZero(left.sortIndex) - numberOrZero(right.sortIndex)
     || text(left.lastName).localeCompare(text(right.lastName))
@@ -346,7 +332,7 @@ function getOwnerForemanName(user: CurrentFunctionUser, inputOwnerName: unknown)
   return textOrNull(inputOwnerName ?? user.displayName)
 }
 
-function sanitizeDay(day: any, index: number, weekDates: string[]) {
+function sanitizeDay(day: DocumentData, index: number, weekDates: string[]) {
   return {
     date: text(day?.date) || weekDates[index] || '',
     dayOfWeek: index,
@@ -358,7 +344,7 @@ function sanitizeDay(day: any, index: number, weekDates: string[]) {
   }
 }
 
-function sanitizeLine(line: any, weekDates: string[]) {
+function sanitizeLine(line: DocumentData, weekDates: string[]) {
   const sourceDays = Array.isArray(line?.days) ? line.days : []
   return {
     jobNumber: text(line?.jobNumber),
@@ -374,7 +360,7 @@ function sanitizeLine(line: any, weekDates: string[]) {
   }
 }
 
-function sanitizeCardPayload(card: any, weekStartDate: string, sortIndexFallback = 0) {
+function sanitizeCardPayload(card: DocumentData, weekStartDate: string, sortIndexFallback = 0) {
   const weekDates = buildWeekDates(weekStartDate)
   const lines = Array.isArray(card?.lines) ? card.lines : []
   const totals = card?.totals || {}
@@ -390,7 +376,7 @@ function sanitizeCardPayload(card: any, weekStartDate: string, sortIndexFallback
     wageRate: numberOrNull(card?.wageRate),
     isContractor: card?.isContractor === true,
     sortIndex: Number.isFinite(Number(card?.sortIndex)) ? Number(card.sortIndex) : sortIndexFallback,
-    lines: lines.map((line: any) => sanitizeLine(line, weekDates)),
+    lines: lines.map((line: DocumentData) => sanitizeLine(line, weekDates)),
     footerJobOrGl: text(card?.footerJobOrGl),
     footerAccount: text(card?.footerAccount),
     footerOffice: text(card?.footerOffice),
@@ -413,7 +399,7 @@ function sanitizeCardPayload(card: any, weekStartDate: string, sortIndexFallback
   }
 }
 
-function cloneLineForNewWeek(line: any, weekDates: string[]) {
+function cloneLineForNewWeek(line: DocumentData, weekDates: string[]) {
   return {
     jobNumber: text(line?.jobNumber),
     subsectionArea: text(line?.subsectionArea),
@@ -436,7 +422,7 @@ function cloneLineForNewWeek(line: any, weekDates: string[]) {
   }
 }
 
-function cloneCardForNewWeek(source: any, weekStartDate: string) {
+function cloneCardForNewWeek(source: DocumentData, weekStartDate: string) {
   const weekDates = buildWeekDates(weekStartDate)
   const sourceLines = Array.isArray(source?.lines) ? source.lines : []
   return {
@@ -450,7 +436,7 @@ function cloneCardForNewWeek(source: any, weekStartDate: string) {
     wageRate: numberOrNull(source?.wageRate),
     isContractor: source?.isContractor === true,
     sortIndex: numberOrZero(source?.sortIndex),
-    lines: sourceLines.map((line: any) => cloneLineForNewWeek(line, weekDates)),
+    lines: sourceLines.map((line: DocumentData) => cloneLineForNewWeek(line, weekDates)),
     footerJobOrGl: '',
     footerAccount: '',
     footerOffice: '',
@@ -488,10 +474,10 @@ async function getWeekDoc(weekId: string) {
   return { weekRef, weekSnap, week, jobId }
 }
 
-async function listWeekCards(weekId: string): Promise<any[]> {
+async function listWeekCards(weekId: string): Promise<DocumentData[]> {
   const cardsSnap = await db.collection('timecardWeeks').doc(weekId).collection('cards').get()
   return cardsSnap.docs
-    .map((doc): any => ({ id: doc.id, ...(doc.data() || {}) }))
+    .map((doc): DocumentData => ({ id: doc.id, ...doc.data() }))
     .sort((left, right) => numberOrZero(left.sortIndex) - numberOrZero(right.sortIndex))
 }
 
@@ -629,7 +615,7 @@ async function copyPreviousWeekCardsIntoDraft(input: {
 
 export async function sendSubmittedWeekEmail(
   weekId: string,
-  week: any,
+  week: DocumentData,
   jobId: string,
   submittedByName: string | null,
   submittedByEmail?: string,
@@ -1123,8 +1109,8 @@ export async function handleSubmitTimecardWeekRecord(
     }, FieldValue))
 
     return emailResult
-  } catch (error: any) {
-    const emailMessage = `Week submitted, but the notification email failed: ${error?.message || 'Unknown error'}`
+  } catch (error) {
+    const emailMessage = `Week submitted, but the notification email failed: ${(error as Error | undefined)?.message || 'Unknown error'}`
     console.error('[submitTimecardWeekRecord] Notification email failed', { weekId, jobId, error })
 
     await weekRef.update(deps.buildSubmittedEmailStatusUpdate({

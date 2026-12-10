@@ -3,12 +3,12 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
 import { defineComponent } from 'vue'
 import PrimeVue from 'primevue/config'
-const { api, ask } = vi.hoisted(() => ({ api: vi.fn(), ask: vi.fn() }))
+const { api, ask } = vi.hoisted(() => ({ api: vi.fn<(name: string, data: { action: string; [key: string]: unknown }) => Promise<unknown>>(), ask: vi.fn<(...args: unknown[]) => unknown>() }))
 vi.mock('@/services/forms', () => ({ formApi: api, isFormServerEnabled: () => true, isFormEmulatorEnabled: () => false }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ currentUser: { uid: 'synthetic-admin' }, rawRole: 'admin' }) }))
 vi.mock('@/features/intranet/usePrivateReferences', async () => {
   const { ref } = await import('vue')
-  return { usePrivateReferences: () => ({ content: ref(null), packages: ref([]), selectedPackage: ref(null), loading: ref(false), error: ref(''), notice: ref(''), reload: vi.fn(), cancel: vi.fn(), selectSource: vi.fn() }) }
+  return { usePrivateReferences: () => ({ content: ref(null), packages: ref([]), selectedPackage: ref(null), loading: ref(false), error: ref(''), notice: ref(''), reload: vi.fn<(...args: unknown[]) => unknown>(), cancel: vi.fn<(...args: unknown[]) => unknown>(), selectSource: vi.fn<(...args: unknown[]) => unknown>() }) }
 })
 vi.mock('@/layouts/AppShell.vue', () => ({ default: { template: '<main><slot :openNavigation="() => {}" :mobileNavOpen="false" /></main>' } }))
 import FormBuilderView from './FormBuilderView.vue'
@@ -26,13 +26,13 @@ async function setup(options: { saveError?: string; publishError?: string; confi
     if (name === 'formTemplates' && data.action === 'save') {
       await options.saveWait
       if (options.saveError) throw new Error(options.saveError)
-      template.draft = copy(data.definition); template.revision++
+      template.draft = copy(data.definition as typeof template.draft); template.revision++
       return { ...copy(template), id: options.wrongId ? 'wrong-id' : template.id }
     }
     if (name === 'formTemplates' && data.action === 'issue') {
       await options.issueWait
       if (options.publishError) throw new Error(options.publishError)
-      expect(data.revision).toBe(template.revision)
+      if (data.revision !== template.revision) throw new Error('Synthetic publication revision mismatch')
       template.latestVersion = 1
       return { ok: true }
     }

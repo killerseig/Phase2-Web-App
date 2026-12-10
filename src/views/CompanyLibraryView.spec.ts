@@ -4,11 +4,11 @@ import CompanyLibraryView from './CompanyLibraryView.vue'
 import PrivateReferenceStatus from '@/components/intranet/PrivateReferenceStatus.vue'
 import { ref } from 'vue'
 import { sampleContent } from '@/features/intranet/__tests__/fixtures'
-const load = vi.hoisted(() => vi.fn())
+const load = vi.hoisted(() => vi.fn<(...args: unknown[]) => unknown>())
 const referenceError = ref('')
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ rawRole: 'admin' }) }))
 vi.mock('@/services/sds', () => ({ loadSds: load, sdsErrorMessage: (error: Error) => error.message }))
-vi.mock('@/features/intranet/usePrivateReferences', () => ({ usePrivateReferences: () => ({ content: ref(sampleContent()), packages: ref([]), selectedPackage: ref(''), loading: ref(false), error: referenceError, notice: ref(''), selectSource: vi.fn(), reload: vi.fn(), cancel: vi.fn() }) }))
+vi.mock('@/features/intranet/usePrivateReferences', () => ({ usePrivateReferences: () => ({ content: ref(sampleContent()), packages: ref([]), selectedPackage: ref(''), loading: ref(false), error: referenceError, notice: ref(''), selectSource: vi.fn<(...args: unknown[]) => unknown>(), reload: vi.fn<(...args: unknown[]) => unknown>(), cancel: vi.fn<(...args: unknown[]) => unknown>() }) }))
 function render() { return mount(CompanyLibraryView, { global: { stubs: { AppShell: { template: '<div><slot /></div>' }, SdsExplorerModule: { props: ['title', 'initialFolderId', 'references', 'referenceCategory'], template: '<div data-explorer :data-folder="initialFolderId" :data-category="referenceCategory"><slot name="navigation" :disabled="false" />{{ title }}</div>' } } } }) }
 beforeEach(() => { load.mockReset(); referenceError.value = '' })
 describe('Company Library master navigation', () => {

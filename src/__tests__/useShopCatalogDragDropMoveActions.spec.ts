@@ -9,8 +9,8 @@ import { updateShopCatalogItem, updateShopCategory } from '@/services/shopCatalo
 import type { ShopCatalogItemRecord, ShopCategoryRecord } from '@/types/domain'
 
 vi.mock('@/services/shopCatalog', () => ({
-  updateShopCatalogItem: vi.fn(),
-  updateShopCategory: vi.fn(),
+  updateShopCatalogItem: vi.fn<typeof import("@/services/shopCatalog")["updateShopCatalogItem"]>(),
+  updateShopCategory: vi.fn<typeof import("@/services/shopCatalog")["updateShopCategory"]>(),
 }))
 
 const updateShopCatalogItemMock = vi.mocked(updateShopCatalogItem)
@@ -77,12 +77,12 @@ function dragEvent(options: {
     dataTransfer: {
       dropEffect: '',
       effectAllowed: '',
-      getData: vi.fn((key: string) => data.get(key) ?? ''),
-      setData: vi.fn((key: string, value: string) => {
+      getData: vi.fn<(key: string) => string>((key: string) => data.get(key) ?? ''),
+      setData: vi.fn<(key: string, value: string) => void>((key: string, value: string) => {
         data.set(key, value)
       }),
     },
-    preventDefault: vi.fn(),
+    preventDefault: vi.fn<(...args: unknown[]) => unknown>(),
     relatedTarget: options.relatedTarget ?? null,
   }
 
@@ -109,10 +109,10 @@ function mountDragDrop(options: {
   ])
   const categoriesById = computed(() => new Map(categories.value.map((category) => [category.id, category])))
   const childCategoriesByParent = computed(() => groupCategories(categories.value))
-  const clearPointerType = vi.fn()
-  const closeContextMenu = vi.fn()
-  const moveEntry = vi.fn(options.moveEntry ?? (() => Promise.resolve()))
-  const onMoveError = vi.fn()
+  const clearPointerType = vi.fn<() => void>()
+  const closeContextMenu = vi.fn<() => void>()
+  const moveEntry = vi.fn<(payload: ShopCatalogDragPayload, targetCategoryId: string | null) => Promise<void>>(options.moveEntry ?? (() => Promise.resolve()))
+  const onMoveError = vi.fn<(error: unknown) => void>()
   const shouldBlockDragStart = ref(options.blockDragStart ?? false)
   const creatingKeys = new Set(options.creatingKeys ?? [])
   const renamingKeys = new Set(options.renamingKeys ?? [])
@@ -150,10 +150,10 @@ function mountMoveActions(options: {
   ])
   const items = ref(options.items ?? [makeItem()])
   const categoriesById = computed(() => new Map(categories.value.map((category) => [category.id, category])))
-  const ensureExpandedToCategory = vi.fn()
-  const inspectItem = vi.fn()
-  const resetDetailMessages = vi.fn()
-  const selectFolder = vi.fn()
+  const ensureExpandedToCategory = vi.fn<(categoryId: string | null) => void>()
+  const inspectItem = vi.fn<(item: ShopCatalogItemRecord, options?: { showInspector?: boolean; }) => void>()
+  const resetDetailMessages = vi.fn<() => void>()
+  const selectFolder = vi.fn<(categoryId: string, options?: { showInspector?: boolean; }) => void>()
   const detailErrors: Array<{ error: unknown; fallbackMessage: string }> = []
   const detailInfos: string[] = []
 

@@ -15,10 +15,10 @@ import {
 import type { TimecardWeekRecord, TimecardWorkbookLineRecord } from '@/types/domain'
 
 vi.mock('@/services/timecards', () => ({
-  deleteTimecardCard: vi.fn(),
-  deleteTimecardWeek: vi.fn(),
-  reopenTimecardWeek: vi.fn(),
-  submitTimecardWeek: vi.fn(),
+  deleteTimecardCard: vi.fn<typeof import("@/services/timecards")["deleteTimecardCard"]>(),
+  deleteTimecardWeek: vi.fn<typeof import("@/services/timecards")["deleteTimecardWeek"]>(),
+  reopenTimecardWeek: vi.fn<typeof import("@/services/timecards")["reopenTimecardWeek"]>(),
+  submitTimecardWeek: vi.fn<typeof import("@/services/timecards")["submitTimecardWeek"]>(),
 }))
 
 const deleteTimecardCardMock = vi.mocked(deleteTimecardCard)
@@ -123,22 +123,22 @@ function mountMutationActions(options: {
   const cards = ref(options.cards ?? [])
   const timecardExportConfirmAction = ref<TimecardExportConfirmAction | null>(null)
   const calls: string[] = []
-  const deleteWeekCache = vi.fn((weekId: string) => {
+  const deleteWeekCache = vi.fn<(weekId: string) => void>((weekId: string) => {
     calls.push(`delete-cache:${weekId}`)
   })
-  const flushPendingSaves = vi.fn(async () => {
+  const flushPendingSaves = vi.fn<() => Promise<void>>(async () => {
     calls.push('flush')
   })
-  const resetPageAndSaveMessages = vi.fn(() => {
+  const resetPageAndSaveMessages = vi.fn<() => void>(() => {
     calls.push('reset')
   })
-  const revealCard = vi.fn()
-  const selectCard = vi.fn((cardId: string) => {
+  const revealCard = vi.fn<(cardId: string) => void>()
+  const selectCard = vi.fn<(cardId: string) => void>((cardId: string) => {
     calls.push(`select:${cardId}`)
   })
-  const setPageError = vi.fn()
-  const setPageErrorMessage = vi.fn()
-  const setPageInfo = vi.fn((message: string) => {
+  const setPageError = vi.fn<(error: unknown, fallback: string) => void>()
+  const setPageErrorMessage = vi.fn<(message: string) => void>()
+  const setPageInfo = vi.fn<(message: string) => void>((message: string) => {
     calls.push(`info:${message}`)
   })
   const actions = useTimecardExportMutationActions({

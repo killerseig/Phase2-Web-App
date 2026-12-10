@@ -68,8 +68,8 @@ it('paginates more than 1,000 entries without duplication and excludes newer sub
   expect(ids).not.toContain('entry01002')
 })
 it('rejects absent authentication and invalid cursors', async () => {
-  await expect(authorizeFormEntriesPage('form1', undefined)).rejects.toThrow()
-  await expect(authorizeFormEntriesPage('form1', 'admin', '../../private')).rejects.toThrow()
+  await expect(authorizeFormEntriesPage('form1', undefined)).rejects.toThrow('This entry is unavailable or you do not have access.')
+  await expect(authorizeFormEntriesPage('form1', 'admin', '../../private')).rejects.toThrow('This entry is unavailable or you do not have access.')
 })
 it('continues after a page containing no eligible submitted entries', async () => {
   state.documents = Array.from({ length: 101 }, (_, index) => {

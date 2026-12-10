@@ -34,8 +34,8 @@ describe('AppDateInput', () => {
   })
 
   it('passes attrs and native listeners through to the underlying input', async () => {
-    const onChange = vi.fn()
-    const onClick = vi.fn()
+    const onChange = vi.fn<(...args: unknown[]) => unknown>()
+    const onClick = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mount(AppDateInput, {
       props: {
         modelValue: '2026-06-18',

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test.js'
-import { setupFormServer } from './helpers/formFixture.js'
+import { openBuilderPanel, setupFormServer } from './helpers/formFixture.js'
 import { mockDashboard } from './helpers/dashboardFixture.js'
 import { createJobDashboardFixture, createJobsFixture } from './helpers/phase2AppFixture.js'
 import type { FormDefinition } from '../functions/src/formModel'
@@ -14,7 +14,7 @@ const smallForm: FormDefinition = {
 }
 async function addForm(page: Page, presentation: 'inline' | 'launcher') {
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  if ((page.viewportSize()?.width || 1200) <= 900) await page.getByRole('navigation', { name: 'Builder panels' }).getByRole('button', { name: 'Editor', exact: true }).click()
+  await openBuilderPanel(page, 'Editor')
   await page.getByRole('button', { name: 'Add Forms', exact: true }).click()
   await page.getByLabel('Employee form', { exact: true }).selectOption('audit-e2e')
   await page.getByLabel('Presentation', { exact: true }).selectOption(presentation)
@@ -66,7 +66,7 @@ test('palette saves both presentations; switching retains the same pinned record
   expect(server.created).toBe(1)
   expect([...server.records.values()][0]!.answers.job).toBe('Launcher draft')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  if ((page.viewportSize()?.width || 1200) <= 900) await page.getByRole('navigation', { name: 'Builder panels' }).getByRole('button', { name: 'Editor', exact: true }).click()
+  await openBuilderPanel(page, 'Editor')
   await page.getByLabel('Presentation', { exact: true }).selectOption('inline')
   await page.getByRole('button', { name: 'Save template', exact: true }).click()
   await expect(page.getByLabel('Job name', { exact: false })).toHaveValue('Launcher draft')
@@ -163,7 +163,7 @@ test('disallowed employee role cannot launch a stored form or add it to their pa
   await expect(page.getByRole('alert')).toContainText('cannot use this form workflow')
   await expect(page.getByRole('button', { name: 'Start draft', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  if ((page.viewportSize()?.width || 1200) <= 900) await page.getByRole('navigation', { name: 'Builder panels' }).getByRole('button', { name: 'Editor', exact: true }).click()
+  await openBuilderPanel(page, 'Editor')
   await expect(page.getByRole('button', { name: 'Add Forms', exact: true })).toHaveCount(0)
   expect(server.created).toBe(0)
 })
@@ -224,7 +224,7 @@ test('layout reload and presentation edits save dirty inline progress before cha
   expect([...server.records.values()][0]!.answers.job).toBe('Before layout reload')
   await page.getByLabel('Job name', { exact: false }).fill('Before mode edit')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  if ((page.viewportSize()?.width || 1200) <= 900) await page.getByRole('navigation', { name: 'Builder panels' }).getByRole('button', { name: 'Editor', exact: true }).click()
+  await openBuilderPanel(page, 'Editor')
   await page.getByLabel('Presentation', { exact: true }).selectOption('launcher')
   await page.getByRole('button', { name: 'Save template', exact: true }).click()
   await page.getByRole('link', { name: 'Open full-page form', exact: true }).click()

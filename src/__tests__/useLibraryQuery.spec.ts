@@ -2,7 +2,7 @@ import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useLibraryQuery } from '@/features/sds/useLibraryQuery'
 import type { SdsLibrary } from '@/features/sds/types'
-const { load, page } = vi.hoisted(() => ({ load: vi.fn(), page: vi.fn() }))
+const { load, page } = vi.hoisted(() => ({ load: vi.fn<(...args: unknown[]) => unknown>(), page: vi.fn<(...args: unknown[]) => unknown>() }))
 vi.mock('@/services/sds', () => ({ loadSds: load, loadSdsPage: page, sdsErrorMessage: String }))
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })
 it('consumes an outstanding search debounce during explicit refresh without disabling later searches', async () => {
@@ -15,7 +15,7 @@ it('consumes an outstanding search debounce during explicit refresh without disa
   const query = scope.run(() => useLibraryQuery({
     jobId: ref(''), search, showArchived: ref(false), library: ref(libraryValue),
     loading: ref(false), loadFailed: ref(false), nextPage: ref(''), pageBusy: ref(false),
-    error: ref(''), onLoaded: vi.fn(),
+    error: ref(''), onLoaded: vi.fn<(library: SdsLibrary) => void>(),
   }))!
   try {
     search.value = 'Paint'

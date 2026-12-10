@@ -53,7 +53,7 @@ describe('AppButton', () => {
   })
 
   it('passes through attrs, merges custom classes, and respects disabled buttons', async () => {
-    const handleClick = vi.fn()
+    const handleClick = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mount(AppButton, {
       attrs: {
         class: 'jobs-create-action',
@@ -77,7 +77,7 @@ describe('AppButton', () => {
   })
 
   it('passes native click handlers through to the underlying button', async () => {
-    const handleClick = vi.fn()
+    const handleClick = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mount(AppButton, {
       attrs: {
         onClick: handleClick,

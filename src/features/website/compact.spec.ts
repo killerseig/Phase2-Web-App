@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { newSection, newItem } from './types'
 import { nextGeometry } from './grid'
@@ -30,7 +30,7 @@ describe('compact website components', () => {
       chartType: 'area',
       showData: false,
     })
-    expect(() => validateBlockOptions({ showData: 'yes' })).toThrow()
+    expect(() => validateBlockOptions({ showData: 'yes' })).toThrow('Choose whether to show chart data.')
   })
   it('renders a metric directly, native progress semantics and exact trend data without a collection heading', () => {
     const metric = newSection('metric')

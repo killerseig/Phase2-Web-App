@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FormRecord } from '../src/formModel'
-const post = vi.hoisted(() => vi.fn())
+const post = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<{ data: { access_token: string; expires_in: number; }; }>>())
 vi.mock('axios', () => ({ default: { post } }))
 vi.mock('../src/runtime', () => ({ db: {}, storageBucket: {} }))
 vi.mock('../src/functionConfig', () => ({

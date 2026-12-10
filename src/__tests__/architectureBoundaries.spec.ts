@@ -18,6 +18,7 @@ const componentIntegrationImportPattern = /from\s+['"](@\/(?:services|stores)\/[
 // components remain disconnected; adding a dependency requires explicit review.
 const connectedContainers: Record<string, string[]> = {
   'dashboard/CompanyLibraryWidget.vue': ['@/stores/auth', '@/services/sds'],
+  'users/PersonalTimecardLink.vue': ['@/services/personalTimecard'],
   'intranet/PrivateReferenceStatus.vue': ['@/stores/auth'],
   'jobs/JobFormsList.vue': ['@/stores/auth', '@/services/forms'],
   'auth/LocalFormsSignIn.vue': ['@/stores/auth'],

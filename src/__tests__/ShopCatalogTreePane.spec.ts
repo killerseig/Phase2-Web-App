@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import ShopCatalogTreeFilters from '@/components/shopCatalog/ShopCatalogTreeFilters.vue'
+
 import ShopCatalogTreeNodeRow from '@/components/shopCatalog/ShopCatalogTreeNodeRow.vue'
 import ShopCatalogTreePane from '@/components/shopCatalog/ShopCatalogTreePane.vue'
 import ShopCatalogTreeRootRow from '@/components/shopCatalog/ShopCatalogTreeRootRow.vue'
@@ -52,8 +52,8 @@ function mountTree(overrides: Partial<InstanceType<typeof ShopCatalogTreePane>['
       renameKey: null,
       renameValue: '',
       expandedCategoryIds: ['cat-tools'],
-      setInputRef: vi.fn(),
-      setListRef: vi.fn(),
+      setInputRef: vi.fn<(...args: unknown[]) => unknown>(),
+      setListRef: vi.fn<(...args: unknown[]) => unknown>(),
       ...overrides,
     },
   })
@@ -61,7 +61,7 @@ function mountTree(overrides: Partial<InstanceType<typeof ShopCatalogTreePane>['
 
 describe('ShopCatalogTreePane', () => {
   it('renders heading, filters, loading state, drop-target state, and forwards filter events', async () => {
-    const setListRef = vi.fn()
+    const setListRef = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mountTree({
       catalogLoading: true,
       dragOverKey: 'root',
@@ -89,7 +89,7 @@ describe('ShopCatalogTreePane', () => {
   })
 
   it('renders root and node rows with derived active, drag, drop, expanded, create, rename, and draggable state', () => {
-    const setInputRef = vi.fn()
+    const setInputRef = vi.fn<(...args: unknown[]) => unknown>()
     const categoryNode = makeNode()
     const itemNode = makeNode({
       key: 'item:item-aha',

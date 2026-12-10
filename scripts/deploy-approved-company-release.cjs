@@ -39,7 +39,7 @@ Client.prototype.request = function(options) {
     if (host.includes('cloudfunctions.googleapis.com')) {
       const name = requestPath.match(/\/functions\/([^/:]+)$/)?.[1] || options.queryParams?.functionId || options.body?.name?.split('/').at(-1)
       if (method === 'DELETE') stop('Function deletion is not approved', method, requestPath)
-      if (['PATCH', 'PUT'].includes(method) || (method === 'POST' && /\/functions$/.test(requestPath))) {
+      if (['PATCH', 'PUT'].includes(method) || (method === 'POST' && requestPath.endsWith('/functions'))) {
         const allowedRegion = before.functions.find(f => f.name === name)?.region || region
         if (!targets.includes(name) || !requestPath.includes(`projects/${project}/locations/${allowedRegion}/`)) stop('Unselected function mutation is not approved', method, requestPath)
         const account = options.body?.serviceConfig?.serviceAccountEmail

@@ -51,6 +51,6 @@ describe('canonical Near Miss starter and matrix', () => {
     for (const agreement of [['Agree'], ['Agree', 'Unknown', ''], [['Agree', 'Neutral'], '', '']])
       expect(() =>
         validateFormAnswers(definition, { job: 'A', description: 'Concern', agreement }, true),
-      ).toThrow()
+      ).toThrow('Agreement with the following statements about workplace safety:: select at most one listed answer for each row.')
   })
 })

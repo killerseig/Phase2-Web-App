@@ -6,11 +6,11 @@ import { useJobsLifecycle } from '@/features/jobs/useJobsLifecycle'
 
 function mountLifecycle() {
   const calls: string[] = []
-  const clearDetailAutosaveTimer = vi.fn(() => calls.push('clearDetailAutosaveTimer'))
-  const startAdminSubscriptions = vi.fn(() => calls.push('startAdminSubscriptions'))
-  const startJobsSubscription = vi.fn(() => calls.push('startJobsSubscription'))
-  const stopAdminSubscriptions = vi.fn(() => calls.push('stopAdminSubscriptions'))
-  const stopJobsSubscription = vi.fn(() => calls.push('stopJobsSubscription'))
+  const clearDetailAutosaveTimer = vi.fn<() => void>(() => calls.push('clearDetailAutosaveTimer'))
+  const startAdminSubscriptions = vi.fn<() => void>(() => calls.push('startAdminSubscriptions'))
+  const startJobsSubscription = vi.fn<() => void>(() => calls.push('startJobsSubscription'))
+  const stopAdminSubscriptions = vi.fn<() => void>(() => calls.push('stopAdminSubscriptions'))
+  const stopJobsSubscription = vi.fn<() => void>(() => calls.push('stopJobsSubscription'))
 
   const Component = defineComponent({
     setup() {

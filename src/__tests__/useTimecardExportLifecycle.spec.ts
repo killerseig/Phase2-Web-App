@@ -7,34 +7,34 @@ import { useTimecardExportLifecycle } from '@/features/timecards/useTimecardExpo
 function mountLifecycle() {
   const calls: string[] = []
   const options = {
-    disconnectCardMeasurements: vi.fn(() => {
+    disconnectCardMeasurements: vi.fn<() => void>(() => {
       calls.push('disconnect-measurements')
     }),
-    disposeSaveQueue: vi.fn(() => {
+    disposeSaveQueue: vi.fn<() => void>(() => {
       calls.push('dispose-save-queue')
     }),
-    startEmployeesSubscription: vi.fn(() => {
+    startEmployeesSubscription: vi.fn<() => void>(() => {
       calls.push('start-employees')
     }),
-    startJobsSubscription: vi.fn(() => {
+    startJobsSubscription: vi.fn<() => void>(() => {
       calls.push('start-jobs')
     }),
-    startUsersSubscription: vi.fn(() => {
+    startUsersSubscription: vi.fn<() => void>(() => {
       calls.push('start-users')
     }),
-    startWeeksSubscription: vi.fn(() => {
+    startWeeksSubscription: vi.fn<() => void>(() => {
       calls.push('start-weeks')
     }),
-    stopCardsSubscription: vi.fn(() => {
+    stopCardsSubscription: vi.fn<() => void>(() => {
       calls.push('stop-cards')
     }),
-    stopEmployeesSubscription: vi.fn(() => {
+    stopEmployeesSubscription: vi.fn<() => void>(() => {
       calls.push('stop-employees')
     }),
-    stopUsersSubscription: vi.fn(() => {
+    stopUsersSubscription: vi.fn<() => void>(() => {
       calls.push('stop-users')
     }),
-    stopWeeksSubscription: vi.fn(() => {
+    stopWeeksSubscription: vi.fn<() => void>(() => {
       calls.push('stop-weeks')
     }),
   }

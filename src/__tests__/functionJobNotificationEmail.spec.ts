@@ -1,3 +1,5 @@
+import type { JobEventNotificationKey, JobNotificationEmailOptions } from '../../functions/src/jobNotificationEmail'
+import type { EmailDeliveryFailureClassification } from '../../functions/src/emailDeliveryErrors'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -33,15 +35,15 @@ function makeDependencies(
   overrides: Partial<JobNotificationHandlerDependencies> = {},
 ): JobNotificationHandlerDependencies {
   return {
-    isEmailEnabled: vi.fn(() => true),
-    getGlobalRecipients: vi.fn(async () => [' Office@Example.com ', 'office@example.com']),
-    getFieldUserNames: vi.fn(async (userIds) => userIds.map((id: string) => `Name for ${id}`)),
-    claimEvent: vi.fn(async () => true),
+    isEmailEnabled: vi.fn<() => boolean>(() => true),
+    getGlobalRecipients: vi.fn<(notificationKey: JobEventNotificationKey) => Promise<string[]>>(async () => [' Office@Example.com ', 'office@example.com']),
+    getFieldUserNames: vi.fn<(userIds: string[]) => Promise<string[]>>(async (userIds) => userIds.map((id: string) => `Name for ${id}`)),
+    claimEvent: vi.fn<(eventKey: string, metadata: { notificationKey: JobEventNotificationKey; jobId: string; }) => Promise<boolean>>(async () => true),
     classifySendError: classifyEmailDeliveryError,
-    completeEvent: vi.fn(async () => undefined),
-    failEvent: vi.fn(async () => undefined),
-    releaseEvent: vi.fn(async () => undefined),
-    sendEmail: vi.fn(async () => undefined),
+    completeEvent: vi.fn<(eventKey: string) => Promise<void>>(async () => undefined),
+    failEvent: vi.fn<(eventKey: string, failure: EmailDeliveryFailureClassification) => Promise<void>>(async () => undefined),
+    releaseEvent: vi.fn<(eventKey: string) => Promise<void>>(async () => undefined),
+    sendEmail: vi.fn<(options: JobNotificationEmailOptions) => Promise<void>>(async () => undefined),
     ...overrides,
   }
 }
@@ -142,7 +144,7 @@ describe('job event notification emails', () => {
 
   it('uses the event claim to skip duplicate delivery and releases failed sends for retry', async () => {
     const duplicateDeps = makeDependencies({
-      claimEvent: vi.fn(async () => false),
+      claimEvent: vi.fn<() => Promise<boolean>>(async () => false),
     })
     await expect(
       handleNewJobNotification(
@@ -158,7 +160,7 @@ describe('job event notification emails', () => {
 
     const sendError = new Error('Graph unavailable')
     const failureDeps = makeDependencies({
-      sendEmail: vi.fn(async () => {
+      sendEmail: vi.fn<() => Promise<never>>(async () => {
         throw sendError
       }),
     })
@@ -180,7 +182,7 @@ describe('job event notification emails', () => {
   it('acknowledges a successful send without releasing the claim when completion persistence fails', async () => {
     const completionError = new Error('Firestore unavailable after send')
     const deps = makeDependencies({
-      completeEvent: vi.fn(async () => {
+      completeEvent: vi.fn<() => Promise<never>>(async () => {
         throw completionError
       }),
     })
@@ -212,7 +214,7 @@ describe('job event notification emails', () => {
       httpStatus: 400,
     })
     const deps = makeDependencies({
-      sendEmail: vi.fn(async () => {
+      sendEmail: vi.fn<() => Promise<never>>(async () => {
         throw permanentError
       }),
     })
@@ -239,10 +241,10 @@ describe('job event notification emails', () => {
   it('does not acknowledge a permanent failure until its terminal state is persisted', async () => {
     const stateError = new Error('Firestore unavailable')
     const deps = makeDependencies({
-      sendEmail: vi.fn(async () => {
+      sendEmail: vi.fn<() => Promise<never>>(async () => {
         throw new EmailDeliveryError('Graph rejected the request', { httpStatus: 403 })
       }),
-      failEvent: vi.fn(async () => {
+      failEvent: vi.fn<() => Promise<never>>(async () => {
         throw stateError
       }),
     })
@@ -262,7 +264,7 @@ describe('job event notification emails', () => {
 
   it('drops malformed stored recipients before claiming or sending', async () => {
     const deps = makeDependencies({
-      getGlobalRecipients: vi.fn(async () => [
+      getGlobalRecipients: vi.fn<() => Promise<string[]>>(async () => [
         ' Valid@Example.com ',
         'missing-at.example.com',
         'missing-domain@',
@@ -287,7 +289,7 @@ describe('job event notification emails', () => {
     )
 
     const malformedOnlyDeps = makeDependencies({
-      getGlobalRecipients: vi.fn(async () => ['invalid', 'missing-domain@']),
+      getGlobalRecipients: vi.fn<() => Promise<string[]>>(async () => ['invalid', 'missing-domain@']),
     })
     await expect(
       handleNewJobNotification(

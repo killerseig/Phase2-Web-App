@@ -383,6 +383,7 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
       const checksum = createHash('sha256').update(bytes).digest('hex')
       checkImportBytes(bytes, checksum, data.expectedSize, data.expectedSha256)
       const originalName = sdsText(data.originalName ?? '', 'Original file name', 180)
+        // oxlint-disable-next-line no-control-regex -- Reject or strip ASCII controls from untrusted input.
         .replace(/[\\/\x00-\x1F]/g, '_')
         .replace(/\.[^.]*$/, '')
         .slice(0, 160)
@@ -427,7 +428,7 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
         const saved = {
           ...current.data(),
           ...values,
-          ...(fileInfo ?? {}),
+          ...fileInfo,
           id,
           revisionId: revisionId || current.data()!.revisionId,
           revisionDate,

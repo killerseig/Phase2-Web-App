@@ -4,11 +4,11 @@ import { claimJobNotificationEventInTransaction } from '../../functions/src/jobN
 
 function makeTransaction(existing: Record<string, unknown> | null) {
   return {
-    get: vi.fn(async () => ({
+    get: vi.fn<() => Promise<{ exists: boolean; data: () => Record<string, unknown> | undefined; }>>(async () => ({
       exists: existing !== null,
       data: () => existing ?? undefined,
     })),
-    set: vi.fn(),
+    set: vi.fn<(...args: unknown[]) => unknown>(),
   }
 }
 

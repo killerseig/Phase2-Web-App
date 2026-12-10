@@ -3,7 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePrivateReferences } from './usePrivateReferences'
 import { sampleContent } from './__tests__/fixtures'
-const mocks = vi.hoisted(() => ({ page: vi.fn(), read: vi.fn() }))
+const mocks = vi.hoisted(() => ({ page: vi.fn<(...args: unknown[]) => unknown>(), read: vi.fn<(...args: unknown[]) => unknown>() }))
 vi.mock('@/services/sds', () => ({ loadSdsPage: mocks.page, sdsErrorMessage: (e: Error) => e.message }))
 vi.mock('@/services/intranet', () => ({ readIntranetContent: mocks.read }))
 const row = { id: 'content', extension: 'txt', archived: false, originalName: 'Phase2 intranet content.txt', name: 'References' }

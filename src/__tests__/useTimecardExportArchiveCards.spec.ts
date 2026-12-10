@@ -1,16 +1,14 @@
+import type { Unsubscribe } from 'firebase/firestore'
 import { nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  type TimecardExportArchiveCardRecord,
-} from '@/features/timecards/exportViewHelpers'
 import { useTimecardExportArchiveCards } from '@/features/timecards/useTimecardExportArchiveCards'
 import { createWorkbookLines } from '@/features/timecards/workbook'
 import { loadArchiveWeekCards } from '@/services/timecards'
 import type { JobRecord, TimecardCardRecord, TimecardWeekRecord } from '@/types/domain'
 
 vi.mock('@/services/timecards', () => ({
-  loadArchiveWeekCards: vi.fn(),
+  loadArchiveWeekCards: vi.fn<typeof import("@/services/timecards")["loadArchiveWeekCards"]>(),
 }))
 
 const loadArchiveWeekCardsMock = vi.mocked(loadArchiveWeekCards)
@@ -98,14 +96,14 @@ function mountArchiveCards(options: {
   const filteredWeeks = ref<TimecardWeekRecord[]>(options.filteredWeeks ?? [makeWeek()])
   const jobs = ref<JobRecord[]>(options.jobs ?? [makeJob()])
   const pendingStateMaps = ref<Array<Record<string, boolean>>>(options.pendingStateMaps ?? [])
-  const onCardsChanged = vi.fn()
-  const onError = vi.fn()
+  const onCardsChanged = vi.fn<(...args: unknown[]) => unknown>()
+  const onError = vi.fn<(error: unknown, week: TimecardWeekRecord) => void>()
   const stopByWeekId = new Map<string, ReturnType<typeof vi.fn>>()
   const updateByWeekId = new Map<string, CardsUpdateHandler>()
   const errorByWeekId = new Map<string, CardsErrorHandler>()
 
   loadArchiveWeekCardsMock.mockImplementation((weekId, _weekStartDate, _burden, onUpdate, onSubscribeError) => {
-    const stop = vi.fn()
+    const stop = vi.fn<(...args: unknown[]) => unknown>()
     stopByWeekId.set(weekId, stop)
     updateByWeekId.set(weekId, onUpdate)
     if (onSubscribeError) {
@@ -208,18 +206,18 @@ describe('useTimecardExportArchiveCards', () => {
 
   it('allows card-change handlers to be registered after archive-card state is created', () => {
     const filteredWeeks = ref<TimecardWeekRecord[]>([makeWeek()])
-    const lateCardsChanged = vi.fn()
+    const lateCardsChanged = vi.fn<(...args: unknown[]) => unknown>()
     const updateByWeekId = new Map<string, CardsUpdateHandler>()
     loadArchiveWeekCardsMock.mockImplementation((weekId, _weekStartDate, _burden, onUpdate) => {
       updateByWeekId.set(weekId, onUpdate)
-      return vi.fn()
+      return vi.fn<Unsubscribe>()
     })
     const state = useTimecardExportArchiveCards({
       defaultBurden: 0.33,
       filteredWeeks,
       getJobs: () => [makeJob()],
       getPendingStateMaps: () => [],
-      onError: vi.fn(),
+      onError: vi.fn<(error: unknown, week: TimecardWeekRecord) => void>(),
     })
 
     state.setCardsChangedHandler(lateCardsChanged)

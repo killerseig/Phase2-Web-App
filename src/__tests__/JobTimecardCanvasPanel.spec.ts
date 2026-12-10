@@ -109,7 +109,7 @@ const WorkbookStub = {
   ],
   emits: ['changed'],
   template: `
-    <button type="button" :data-testid="'workbook-' + card.id" @click="$emit('changed')">
+    <button type="button" :data-testid="'workbook-' + card.id" @click="$emit('changed', { wageRate: 38.5, notes: 'Crew update' })">
       {{ card.fullName }}
     </button>
   `,
@@ -201,6 +201,7 @@ describe('JobTimecardCanvasPanel', () => {
     expect(wrapper.emitted('toggleCardCompact')).toEqual([['card-1']])
     expect(wrapper.emitted('setShellElement')).toEqual([['card-1', null]])
     expect(wrapper.emitted('setContentElement')).toEqual([['card-1', null]])
+    expect(cards[0]).toMatchObject({ wageRate: 38.5, notes: 'Crew update' })
     expect(wrapper.emitted('workbookChanged')).toEqual([[cards[0]]])
     expect(wrapper.emitted('removeCard')).toEqual([[cards[1]]])
   })

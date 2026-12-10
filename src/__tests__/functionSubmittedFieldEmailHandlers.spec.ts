@@ -14,7 +14,7 @@ beforeAll(async () => {
     auth: {},
     db: {},
     storageBucket: {
-      file: vi.fn(),
+      file: vi.fn<(...args: unknown[]) => unknown>(),
     },
   }))
 
@@ -92,12 +92,12 @@ function makeDailyLogDeps(overrides: Record<string, unknown> = {}) {
     ],
   }
   return {
-    getUserProfile: vi.fn(async () => assignedForeman),
-    getJobDetails: vi.fn(async () => job),
-    dailyLogEmailStatusRefs: vi.fn(() => statusRefs),
-    claimSubmittedEmailOperation: vi.fn(async () => 'claimed'),
-    isEmailEnabled: vi.fn(() => true),
-    getDailyLog: vi.fn(async () => ({
+    getUserProfile: vi.fn<() => Promise<{ uid: string; email: string; firstName: string; lastName: string; role: string; active: boolean; assignedJobIds: string[]; }>>(async () => assignedForeman),
+    getJobDetails: vi.fn<() => Promise<{ id: string; name: string; number: string; }>>(async () => job),
+    dailyLogEmailStatusRefs: vi.fn<() => { id: string; }[]>(() => statusRefs),
+    claimSubmittedEmailOperation: vi.fn<() => Promise<string>>(async () => 'claimed'),
+    isEmailEnabled: vi.fn<() => boolean>(() => true),
+    getDailyLog: vi.fn<() => Promise<{ id: string; jobId: string; status: string; logDate: string; foremanUserId: string; foremanName: string; jobCode: string; jobName: string; additionalRecipients: never[]; payload: { attachments: { name: string; path: string; type: string; }[]; }; }>>(async () => ({
       id: 'daily-log-1',
       jobId: 'job-1',
       status: 'submitted',
@@ -117,14 +117,14 @@ function makeDailyLogDeps(overrides: Record<string, unknown> = {}) {
         ],
       },
     })),
-    getEmailSettings: vi.fn(async () => emailSettings(['global-daily@phase2co.com'])),
-    getJobNotificationRecipients: vi.fn(async () => ['job-daily@phase2co.com']),
-    getAppBaseUrl: vi.fn(() => 'https://phase2-website.web.app'),
-    ensureDailyLogGalleryShare: vi.fn(async () => 'gallery-share-id'),
-    prepareDailyLogInlinePhotos: vi.fn(async () => inlinePhotos),
-    buildDailyLogEmail: vi.fn(() => '<p>daily log</p>'),
-    sendEmail: vi.fn(async () => undefined),
-    recordSubmittedEmailStatus: vi.fn(async () => undefined),
+    getEmailSettings: vi.fn<() => Promise<{ timecardSubmitRecipients: never[]; dailyLogSubmitRecipients: string[]; shopOrderSubmitRecipients: string[]; globalNotificationRecipients: { dailyLogs: string[]; timecards: never[]; shopOrders: string[]; }; }>>(async () => emailSettings(['global-daily@phase2co.com'])),
+    getJobNotificationRecipients: vi.fn<() => Promise<string[]>>(async () => ['job-daily@phase2co.com']),
+    getAppBaseUrl: vi.fn<() => string>(() => 'https://phase2-website.web.app'),
+    ensureDailyLogGalleryShare: vi.fn<() => Promise<string>>(async () => 'gallery-share-id'),
+    prepareDailyLogInlinePhotos: vi.fn<() => Promise<{ previews: { section: string; position: number; contentId: string; }[]; attachments: { name: string; contentType: string; contentBytes: string; contentId: string; isInline: boolean; }[]; }>>(async () => inlinePhotos),
+    buildDailyLogEmail: vi.fn<() => string>(() => '<p>daily log</p>'),
+    sendEmail: vi.fn<() => Promise<undefined>>(async () => undefined),
+    recordSubmittedEmailStatus: vi.fn<() => Promise<undefined>>(async () => undefined),
     ...overrides,
   }
 }
@@ -132,15 +132,15 @@ function makeDailyLogDeps(overrides: Record<string, unknown> = {}) {
 function makeShopOrderDeps(overrides: Record<string, unknown> = {}) {
   const statusRefs = [{ id: 'shop-order-status' }]
   return {
-    getUserProfile: vi.fn(async () => assignedForeman),
-    getJobDetails: vi.fn(async () => job),
-    shopOrderEmailStatusRefs: vi.fn(() => statusRefs),
-    claimSubmittedEmailOperation: vi.fn(async () => 'claimed'),
-    isEmailEnabled: vi.fn(() => true),
-    getEmailSettings: vi.fn(async () => emailSettings([], ['global-shop@phase2co.com'])),
-    getJobNotificationRecipients: vi.fn(async () => ['job-shop@phase2co.com']),
-    recordSubmittedEmailStatus: vi.fn(async () => undefined),
-    getShopOrder: vi.fn(async () => ({
+    getUserProfile: vi.fn<() => Promise<{ uid: string; email: string; firstName: string; lastName: string; role: string; active: boolean; assignedJobIds: string[]; }>>(async () => assignedForeman),
+    getJobDetails: vi.fn<() => Promise<{ id: string; name: string; number: string; }>>(async () => job),
+    shopOrderEmailStatusRefs: vi.fn<() => { id: string; }[]>(() => statusRefs),
+    claimSubmittedEmailOperation: vi.fn<() => Promise<string>>(async () => 'claimed'),
+    isEmailEnabled: vi.fn<() => boolean>(() => true),
+    getEmailSettings: vi.fn<() => Promise<{ timecardSubmitRecipients: never[]; dailyLogSubmitRecipients: string[]; shopOrderSubmitRecipients: string[]; globalNotificationRecipients: { dailyLogs: string[]; timecards: never[]; shopOrders: string[]; }; }>>(async () => emailSettings([], ['global-shop@phase2co.com'])),
+    getJobNotificationRecipients: vi.fn<() => Promise<string[]>>(async () => ['job-shop@phase2co.com']),
+    recordSubmittedEmailStatus: vi.fn<() => Promise<undefined>>(async () => undefined),
+    getShopOrder: vi.fn<() => Promise<{ id: string; jobId: string; foremanName: string; jobCode: string; jobName: string; orderDate: string; items: { catalogItemId: string; name: string; quantity: number; }[]; }>>(async () => ({
       id: 'order-1',
       jobId: 'job-1',
       foremanName: 'CJ Blanchard',
@@ -149,16 +149,16 @@ function makeShopOrderDeps(overrides: Record<string, unknown> = {}) {
       orderDate: '2026-06-17',
       items: [{ catalogItemId: 'item-1', name: 'AHA Book', quantity: 1 }],
     })),
-    getJobScopedShopOrderSnapshot: vi.fn(async () => ({
+    getJobScopedShopOrderSnapshot: vi.fn<() => Promise<{ exists: boolean; id: string; data: () => object; }>>(async () => ({
       exists: false,
       id: 'order-1',
       data: () => ({}),
     })),
-    getShopOrderCostCodesByCatalogItemId: vi.fn(async () => ({ 'item-1': '133/513' })),
-    buildShopOrderEmail: vi.fn(() => '<p>shop order</p>'),
-    buildShopOrderPdfBuffer: vi.fn(async () => Buffer.from('pdf-body')),
-    buildShopOrderPdfFilename: vi.fn(() => 'Shop Order.pdf'),
-    sendEmail: vi.fn(async () => undefined),
+    getShopOrderCostCodesByCatalogItemId: vi.fn<() => Promise<{ 'item-1': string; }>>(async () => ({ 'item-1': '133/513' })),
+    buildShopOrderEmail: vi.fn<() => string>(() => '<p>shop order</p>'),
+    buildShopOrderPdfBuffer: vi.fn<() => Promise<Buffer<ArrayBuffer>>>(async () => Buffer.from('pdf-body')),
+    buildShopOrderPdfFilename: vi.fn<() => string>(() => 'Shop Order.pdf'),
+    sendEmail: vi.fn<() => Promise<undefined>>(async () => undefined),
     ...overrides,
   }
 }
@@ -246,7 +246,7 @@ describe('submitted field email callable handlers', () => {
 
   it('denies unassigned foremen before claiming or sending a daily log email', async () => {
     const deps = makeDailyLogDeps({
-      getUserProfile: vi.fn(async () => ({
+      getUserProfile: vi.fn<() => Promise<{ assignedJobIds: never[]; uid: string; email: string; firstName: string; lastName: string; role: string; active: boolean; }>>(async () => ({
         ...assignedForeman,
         assignedJobIds: [],
       })),
@@ -270,7 +270,7 @@ describe('submitted field email callable handlers', () => {
 
   it('short-circuits duplicate and concurrent daily log sends before loading email data', async () => {
     const alreadySentDeps = makeDailyLogDeps({
-      claimSubmittedEmailOperation: vi.fn(async () => 'already-sent'),
+      claimSubmittedEmailOperation: vi.fn<() => Promise<string>>(async () => 'already-sent'),
     })
     await expect(
       handleSendDailyLogEmail(
@@ -285,7 +285,7 @@ describe('submitted field email callable handlers', () => {
     expect(alreadySentDeps.sendEmail).not.toHaveBeenCalled()
 
     const inProgressDeps = makeDailyLogDeps({
-      claimSubmittedEmailOperation: vi.fn(async () => 'in-progress'),
+      claimSubmittedEmailOperation: vi.fn<() => Promise<string>>(async () => 'in-progress'),
     })
     await expect(
       handleSendDailyLogEmail(
@@ -302,7 +302,7 @@ describe('submitted field email callable handlers', () => {
 
   it('records skipped status when daily log email sending is disabled', async () => {
     const deps = makeDailyLogDeps({
-      isEmailEnabled: vi.fn(() => false),
+      isEmailEnabled: vi.fn<() => boolean>(() => false),
     })
 
     await expect(
@@ -329,9 +329,9 @@ describe('submitted field email callable handlers', () => {
 
   it('records and rejects when a daily log has no recipients', async () => {
     const deps = makeDailyLogDeps({
-      getUserProfile: vi.fn(async () => ({ ...assignedForeman, email: '' })),
-      getEmailSettings: vi.fn(async () => emailSettings()),
-      getJobNotificationRecipients: vi.fn(async () => []),
+      getUserProfile: vi.fn<() => Promise<{ email: string; uid: string; firstName: string; lastName: string; role: string; active: boolean; assignedJobIds: string[]; }>>(async () => ({ ...assignedForeman, email: '' })),
+      getEmailSettings: vi.fn<() => Promise<{ timecardSubmitRecipients: never[]; dailyLogSubmitRecipients: string[]; shopOrderSubmitRecipients: string[]; globalNotificationRecipients: { dailyLogs: string[]; timecards: never[]; shopOrders: string[]; }; }>>(async () => emailSettings()),
+      getJobNotificationRecipients: vi.fn<() => Promise<never[]>>(async () => []),
     })
 
     await expect(
@@ -360,7 +360,7 @@ describe('submitted field email callable handlers', () => {
 
   it('records send failures for submitted daily logs', async () => {
     const deps = makeDailyLogDeps({
-      sendEmail: vi.fn(async () => {
+      sendEmail: vi.fn<() => Promise<never>>(async () => {
         throw new Error('SMTP offline')
       }),
     })
@@ -390,7 +390,7 @@ describe('submitted field email callable handlers', () => {
 
   it('sends a shop order email with the generated PDF attachment and records success status', async () => {
     const deps = makeShopOrderDeps({
-      getUserProfile: vi.fn(async () => adminUser),
+      getUserProfile: vi.fn<() => Promise<{ uid: string; email: string; firstName: string; lastName: string; role: string; active: boolean; assignedJobIds: never[]; }>>(async () => adminUser),
     })
 
     await expect(
@@ -438,7 +438,7 @@ describe('submitted field email callable handlers', () => {
 
   it('allows an assigned project manager to send a submitted shop order email', async () => {
     const deps = makeShopOrderDeps({
-      getUserProfile: vi.fn(async () => assignedProjectManager),
+      getUserProfile: vi.fn<() => Promise<{ uid: string; email: string; firstName: string; lastName: string; role: string; active: boolean; assignedJobIds: string[]; }>>(async () => assignedProjectManager),
     })
 
     await expect(
@@ -460,7 +460,7 @@ describe('submitted field email callable handlers', () => {
 
   it('denies an unassigned project manager before sending a shop order email', async () => {
     const deps = makeShopOrderDeps({
-      getUserProfile: vi.fn(async () => ({
+      getUserProfile: vi.fn<() => Promise<{ assignedJobIds: never[]; uid: string; email: string; firstName: string; lastName: string; role: string; active: boolean; }>>(async () => ({
         ...assignedProjectManager,
         assignedJobIds: [],
       })),
@@ -487,7 +487,7 @@ describe('submitted field email callable handlers', () => {
 
   it('rejects shop orders that do not belong to the requested job', async () => {
     const deps = makeShopOrderDeps({
-      getShopOrder: vi.fn(async () => ({
+      getShopOrder: vi.fn<() => Promise<{ id: string; jobId: string; items: never[]; }>>(async () => ({
         id: 'order-1',
         jobId: 'other-job',
         items: [],

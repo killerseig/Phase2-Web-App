@@ -9,19 +9,19 @@ import { subscribeUsers } from '@/services/users'
 import type { EmployeeRecord, TimecardWeekRecord, UserProfile } from '@/types/domain'
 
 vi.mock('@/composables/useSubscribedRecords', () => ({
-  useSubscribedRecords: vi.fn(),
+  useSubscribedRecords: vi.fn<typeof import("@/composables/useSubscribedRecords")["useSubscribedRecords"]>(),
 }))
 
 vi.mock('@/services/employees', () => ({
-  subscribeEmployees: vi.fn(),
+  subscribeEmployees: vi.fn<typeof import("@/services/employees")["subscribeEmployees"]>(),
 }))
 
 vi.mock('@/services/timecards', () => ({
-  subscribeArchiveWeeks: vi.fn(),
+  subscribeArchiveWeeks: vi.fn<typeof import("@/services/timecards")["subscribeArchiveWeeks"]>(),
 }))
 
 vi.mock('@/services/users', () => ({
-  subscribeUsers: vi.fn(),
+  subscribeUsers: vi.fn<typeof import("@/services/users")["subscribeUsers"]>(),
 }))
 
 interface MockSubscribedRecords<TRecord> {
@@ -90,8 +90,8 @@ function makeSubscription<TRecord>(
     error: ref(''),
     loading: ref(loading),
     records: ref(records) as Ref<TRecord[]>,
-    start: vi.fn(),
-    stop: vi.fn(),
+    start: vi.fn<(...args: unknown[]) => unknown>(),
+    stop: vi.fn<(...args: unknown[]) => unknown>(),
   }
 }
 
@@ -103,7 +103,7 @@ function mountSubscriptions(options: {
   weeks?: TimecardWeekRecord[]
 } = {}) {
   const canUseTimecardExport = ref(options.canUseTimecardExport ?? true)
-  const setPageError = vi.fn()
+  const setPageError = vi.fn<(error: unknown, fallbackMessage: string) => void>()
   const weeksSubscription = makeSubscription(options.weeks ?? [makeWeek()])
   const employeesSubscription = makeSubscription(
     options.employees ?? [makeEmployee()],
@@ -158,7 +158,7 @@ describe('useTimecardExportSubscriptions', () => {
     } = mountSubscriptions()
 
     expect(useSubscribedRecordsMock).toHaveBeenCalledTimes(3)
-    const update = vi.fn()
+    const update = vi.fn<(...args: unknown[]) => unknown>()
     ;(weeksSubscription.subscriber as (fn: typeof update) => void)(update)
     expect(subscribeArchiveWeeks).toHaveBeenCalledWith({ startDate: '2026-06-20', endDate: '2026-06-20' }, update, undefined)
     expect(employeesSubscription.subscriber).toBe(subscribeEmployees)

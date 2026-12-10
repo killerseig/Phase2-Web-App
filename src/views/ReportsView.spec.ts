@@ -3,11 +3,11 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import ReportsView from './ReportsView.vue'
 import { ref } from 'vue'
 import { sampleContent } from '@/features/intranet/__tests__/fixtures'
-vi.mock('@/features/intranet/usePrivateReferences', () => ({ usePrivateReferences: () => ({ content: ref(sampleContent()), packages: ref([]), selectedPackage: ref(''), loading: ref(false), error: ref(''), notice: ref(''), selectSource: vi.fn(), reload: vi.fn(), cancel: vi.fn() }) }))
-const api = vi.hoisted(() => vi.fn())
+vi.mock('@/features/intranet/usePrivateReferences', () => ({ usePrivateReferences: () => ({ content: ref(sampleContent()), packages: ref([]), selectedPackage: ref(''), loading: ref(false), error: ref(''), notice: ref(''), selectSource: vi.fn<(...args: unknown[]) => unknown>(), reload: vi.fn<(...args: unknown[]) => unknown>(), cancel: vi.fn<(...args: unknown[]) => unknown>() }) }))
+const api = vi.hoisted(() => vi.fn<(...args: Parameters<typeof import('@/services/forms').formApi>) => Promise<unknown>>())
 vi.mock('@/services/forms', () => ({ formApi: api }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ rawRole: 'payroll', hasWorkspaceAccess: true, currentUser: { uid: 'payroll-user' } }) }))
-const definition = { title: 'Committee', access: { respondents: 'signed-in', identity: 'identified', respondentUserIds: [], respondentRoles: ['foreman'], entryUserIds: [], entryRoles: [] } }
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ rawRole: 'foreman', hasWorkspaceAccess: true, currentUser: { uid: 'foreman-user' } }) }))
+const definition = { title: 'Committee', access: { respondents: 'signed-in', identity: 'identified', respondentUserIds: [], respondentRoles: ['admin'], entryUserIds: [], entryRoles: [] } }
 function render() { return mount(ReportsView, { global: { stubs: { AppShell: { template: '<div><slot /></div>' }, RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } }) }
 beforeEach(() => { api.mockReset() })
 describe('Reports permissions and states', () => {

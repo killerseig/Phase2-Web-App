@@ -35,14 +35,14 @@ export function setupCredentialIsValid(data: DocumentData, token: string, now = 
     && Number.isFinite(expiry) && expiry > now.getTime() && !data.consumedAt
 }
 
-function parseTokenExpiry(value: any): Date {
-  if (value?.toDate && typeof value.toDate === 'function') {
+function parseTokenExpiry(value: unknown): Date {
+  if (value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function') {
     return value.toDate()
   }
   if (value instanceof Date) {
     return value
   }
-  return new Date(value)
+  return new Date(value as string | number)
 }
 
 function assertSetupTokenPayload(uid: string, setupToken: string) {
@@ -658,8 +658,8 @@ export const deleteUser = onCall(async (request) => {
       removedFromRecipientLists: settingsUpdated || jobsUpdated > 0,
       updatedJobCount: jobsUpdated,
     }
-  } catch (error: any) {
-    throw new HttpsError('internal', error?.message || ERROR_MESSAGES.FAILED_TO_DELETE_USER)
+  } catch (error) {
+    throw new HttpsError('internal', (error as Error | undefined)?.message || ERROR_MESSAGES.FAILED_TO_DELETE_USER)
   }
 })
 
@@ -698,11 +698,11 @@ export const createUserByAdmin = onCall({ secrets: getGraphEmailSecrets() }, asy
     try {
       await auth.getUserByEmail(email)
       throw new HttpsError('already-exists', ERROR_MESSAGES.USER_ALREADY_EXISTS)
-    } catch (error: any) {
+    } catch (error) {
       if (error instanceof HttpsError) {
         throw error
       }
-      if (error?.code !== 'auth/user-not-found') {
+      if ((error as { code?: string } | undefined)?.code !== 'auth/user-not-found') {
         throw error
       }
     }
@@ -755,10 +755,10 @@ export const createUserByAdmin = onCall({ secrets: getGraphEmailSecrets() }, asy
         message: `User created successfully. Invite sent to ${userRecord.email}.`,
         uid: userRecord.uid,
       }
-    } catch (inviteError: any) {
+    } catch (inviteError) {
       console.error(
         '[createUserByAdmin] Invite send failed after create:',
-        inviteError?.message || inviteError,
+        (inviteError as Error | undefined)?.message || inviteError,
       )
       return {
         success: true,
@@ -766,10 +766,10 @@ export const createUserByAdmin = onCall({ secrets: getGraphEmailSecrets() }, asy
         uid: userRecord.uid,
       }
     }
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof HttpsError) throw error
-    console.error('[createUserByAdmin] Error:', error?.message || error)
-    throw new HttpsError('internal', error?.message || ERROR_MESSAGES.FAILED_TO_CREATE_USER)
+    console.error('[createUserByAdmin] Error:', (error as Error | undefined)?.message || error)
+    throw new HttpsError('internal', (error as Error | undefined)?.message || ERROR_MESSAGES.FAILED_TO_CREATE_USER)
   }
 })
 
@@ -844,9 +844,9 @@ export const sendPendingUserInvites = onCall(
               ? `No invites were sent. Skipped ${skippedCount} pending user${skippedCount === 1 ? '' : 's'}.`
               : 'There are no pending invites to send.',
       }
-    } catch (error: any) {
-      console.error('[sendPendingUserInvites] Error:', error?.message || error)
-      throw new HttpsError('internal', error?.message || 'Failed to send pending invites.')
+    } catch (error) {
+      console.error('[sendPendingUserInvites] Error:', (error as Error | undefined)?.message || error)
+      throw new HttpsError('internal', (error as Error | undefined)?.message || 'Failed to send pending invites.')
     }
   },
 )
@@ -873,10 +873,10 @@ export const verifySetupToken = onCall(async (request) => {
       email: userData?.email,
       message: 'Token verified',
     }
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof HttpsError) throw error
-    console.error('[verifySetupToken] Error:', error?.message || error)
-    throw new HttpsError('internal', error?.message || 'Failed to verify token')
+    console.error('[verifySetupToken] Error:', (error as Error | undefined)?.message || error)
+    throw new HttpsError('internal', (error as Error | undefined)?.message || 'Failed to verify token')
   }
 })
 
@@ -901,8 +901,8 @@ export const requestPasswordResetEmail = onCall(
     }
 
     try {
-      const userRecord = await auth.getUserByEmail(email).catch((error: any) => {
-        if (error?.code === 'auth/user-not-found') {
+      const userRecord = await auth.getUserByEmail(email).catch((error: unknown) => {
+        if ((error as { code?: string } | undefined)?.code === 'auth/user-not-found') {
           return null
         }
         throw error
@@ -930,9 +930,9 @@ export const requestPasswordResetEmail = onCall(
         success: true,
         message: successMessage,
       }
-    } catch (error: any) {
+    } catch (error) {
       if (error instanceof HttpsError) throw error
-      console.error('[requestPasswordResetEmail] Error:', error?.message || error)
+      console.error('[requestPasswordResetEmail] Error:', (error as Error | undefined)?.message || error)
       throw new HttpsError('internal', 'Failed to send reset email.')
     }
   },
@@ -979,9 +979,9 @@ export const setUserPassword = onCall(async (request) => {
       success: true,
       message: 'Password set successfully',
     }
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof HttpsError) throw error
-    console.error('[setUserPassword] Error:', error?.message || error)
-    throw new HttpsError('internal', error?.message || 'Failed to set password')
+    console.error('[setUserPassword] Error:', (error as Error | undefined)?.message || error)
+    throw new HttpsError('internal', (error as Error | undefined)?.message || 'Failed to set password')
   }
 })

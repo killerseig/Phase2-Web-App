@@ -8,7 +8,7 @@ const response = await fetch(base)
 assert.equal(response.headers.get('x-phase2-preview'), 'frontpages-navigation-current-generated-html')
 const snapshot = (await (await fetch(new URL('/getPublishedWebsite', base))).json()).result
 const pages = snapshot.site.pages
-const normalize = text => text.replace(/\s+/g, ' ').trim()
+
 const browser = await chromium.launch({ headless: true })
 const results = [], errors = []
 async function settle(page) {
@@ -41,7 +41,9 @@ function compare(actual, expected, label) {
     assert.deepEqual(rest, expectedRest, label + ': section ' + i)
     box.forEach((value, axis) => assert(Math.abs(value - expectedBox[axis]) <= 2, label + ': geometry ' + i + '/' + axis))
   })
-  const { sections, ...rest } = actual, { sections: ignored, ...expectedRest } = expected
+  const rest = { ...actual }, expectedRest = { ...expected }
+  delete rest.sections
+  delete expectedRest.sections
   assert.deepEqual(rest, expectedRest, label + ': title, metadata, navigation, CSS, images, widgets and cleanup')
 }
 async function clickPage(page, destination) {

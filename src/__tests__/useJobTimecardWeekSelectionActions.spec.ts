@@ -38,10 +38,10 @@ function mountActions(options: {
   const calls: string[] = []
   const selectedWeekEndDate = ref(options.selectedWeekEndDate ?? '')
   const selectedWeekId = ref<string | null>(options.selectedWeekId ?? null)
-  const closeCreateTray = vi.fn(() => {
+  const closeCreateTray = vi.fn<() => void>(() => {
     calls.push('close')
   })
-  const flushPendingSaves = vi.fn(async () => {
+  const flushPendingSaves = vi.fn<() => Promise<void>>(async () => {
     calls.push('flush')
   })
 
@@ -175,7 +175,7 @@ describe('useJobTimecardWeekSelectionActions', () => {
   it('opens the native date picker when the browser exposes showPicker', () => {
     const { actions } = mountActions()
     const input = document.createElement('input')
-    const showPicker = vi.fn()
+    const showPicker = vi.fn<(...args: unknown[]) => unknown>()
     Object.defineProperty(input, 'showPicker', {
       configurable: true,
       value: showPicker,

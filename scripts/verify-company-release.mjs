@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url), auth = require('firebase-tools/l
 const { requireAuth } = require('firebase-tools/lib/requireAuth.js'), { Client } = require('firebase-tools/lib/apiv2.js')
 const project = 'phase2-website', host = `https://${project}.web.app`, hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const result = { checkedAt: new Date().toISOString(), site: host, assets: [], routes: [], accessChecks: [], release: null, sourceCommit: '66df2417a07e398d2bb8a82995370deaa0a63678' }
-const html = readFileSync('dist/index.html'), entry = html.toString().match(/src="(\/assets\/[^\"]+\.js)"/)?.[1]
+const html = readFileSync('dist/index.html'), entry = html.toString().match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
 if (!entry) throw new Error('Missing app entry')
 const assets = readdirSync('dist/assets').filter(x => /^(FormBuilderView|FormSubmissionView|ReportsView|CompanyLibraryView|SdsExplorerModule)-.*\.js$/.test(x))
 for (const name of ['/index.html', entry, ...assets.map(x => '/assets/' + x)]) {

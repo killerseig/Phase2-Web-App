@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect, test, type Page } from './helpers/test.js'
 import { createShopOrdersFixture, gotoPhase2App } from './helpers/phase2AppFixture.js'
 
@@ -96,7 +97,7 @@ test.describe('shop order workspace regressions', () => {
   test('stale draft delivery dates refresh to the next Thursday when opened', async ({ page }) => {
     const fixture = createShopOrdersFixture()
     const draftOrder = fixture.shopOrders.find((order) => order.id === 'order-draft')
-    if (!draftOrder) throw new Error('Expected shop order draft fixture')
+    assert.ok(draftOrder, 'Expected shop order draft fixture')
     draftOrder.deliveryDate = '2026-06-03'
 
     await gotoPhase2App(page, '/jobs/job-e2e/shop-orders', fixture)

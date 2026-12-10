@@ -50,6 +50,7 @@ export async function validateDocument(bytes: Buffer, extension: DocumentExtensi
       if (bytes.length > 2 * 1024 * 1024)
         throw new Error('Text and CSV files must be no larger than 2 MB.')
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      // oxlint-disable-next-line no-control-regex -- Reject or strip ASCII controls from untrusted input.
       if (/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(text))
         throw new Error('Use a UTF-8 text or CSV file.')
       return { pageCount: 0 }

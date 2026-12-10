@@ -38,18 +38,18 @@ describe('website design tools', () => {
   it('rejects recursive presets, invalid typography and unsupported motion', () => {
     expect(() =>
       validateTheme({ presets: [{ name: 'Nested', accent: '#00437f', theme: { presets: [] } }] }),
-    ).toThrow()
+    ).toThrow('Unknown website design setting.')
     expect(() =>
       validateTheme({ textStyles: { pageTitle: { devices: { mobile: { size: Infinity } } } } }),
-    ).toThrow()
-    expect(() => validateTheme({ textStyles: { body: { font: 'url(test)' } } })).toThrow()
+    ).toThrow('Invalid text style size.')
+    expect(() => validateTheme({ textStyles: { body: { font: 'url(test)' } } })).toThrow('Choose a supported text style font.')
     for (const motion of [
       { effect: 'spin' },
       { effect: 'fade', duration: -1 },
       { effect: 'fade', delay: 4000 },
       { effect: 'fade', easing: 'url(test)' },
     ])
-      expect(() => validateMotion(motion)).toThrow()
+      expect(() => validateMotion(motion)).toThrow(/(?:Animation delay must be between 0 and 3000 ms\.|Animation duration must be between 100 and 3000 ms\.|Choose a supported animation easing\.|Choose a supported widget animation\.)/)
   })
   it('scopes CSS animations and provides reduced-motion overrides without allowing arbitrary keyframes', () => {
     const css = compilePageCss(
@@ -68,6 +68,6 @@ describe('website design tools', () => {
       '.widget { transition: all 1s; }',
       '@keyframes other { from {opacity:0;} }',
     ])
-      expect(() => compilePageCss(source, 'x')).toThrow()
+      expect(() => compilePageCss(source, 'x')).toThrow('Line 1: Use')
   })
 })

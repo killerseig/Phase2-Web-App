@@ -36,15 +36,15 @@ function installImageResizeMocks() {
   vi.stubGlobal('Image', MockImage)
   Object.defineProperty(URL, 'createObjectURL', {
     configurable: true,
-    value: vi.fn(() => 'blob:daily-log-photo'),
+    value: vi.fn<() => string>(() => 'blob:daily-log-photo'),
   })
   Object.defineProperty(URL, 'revokeObjectURL', {
     configurable: true,
-    value: vi.fn(),
+    value: vi.fn<(...args: unknown[]) => unknown>(),
   })
 
-  const drawImage = vi.fn()
-  const fillRect = vi.fn()
+  const drawImage = vi.fn<(...args: unknown[]) => unknown>()
+  const fillRect = vi.fn<(...args: unknown[]) => unknown>()
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
     drawImage,
     fillRect,

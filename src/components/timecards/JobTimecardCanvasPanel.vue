@@ -35,6 +35,11 @@ function formatPanelDate(value: string) {
   if (Number.isNaN(parsed.getTime())) return value
   return `${parsed.getMonth() + 1}/${parsed.getDate()}/${parsed.getFullYear()}`
 }
+
+function workbookChanged(card: TimecardCardRecord, patch?: Partial<TimecardCardRecord>) {
+  if (patch) Object.assign(card, patch)
+  emit('workbookChanged', card)
+}
 </script>
 
 <template>
@@ -77,7 +82,7 @@ function formatPanelDate(value: string) {
         :burden="burden"
         :read-only="isCardReadOnly(card.id)"
         :show-employee-wage="true"
-        @changed="emit('workbookChanged', card)"
+        @changed="workbookChanged(card, $event)"
       />
     </template>
 

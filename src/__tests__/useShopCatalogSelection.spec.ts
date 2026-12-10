@@ -37,9 +37,9 @@ function mountSelection(options: {
 } = {}) {
   const categories = ref(options.categories ?? [makeCategory()])
   const items = ref(options.items ?? [makeItem()])
-  const cancelInlineCreate = vi.fn()
-  const ensureExpandedToCategory = vi.fn()
-  const showInspectorPanel = vi.fn()
+  const cancelInlineCreate = vi.fn<() => void>()
+  const ensureExpandedToCategory = vi.fn<(categoryId: string | null) => void>()
+  const showInspectorPanel = vi.fn<() => void>()
   const categoriesById = computed(() => new Map(categories.value.map((category) => [category.id, category])))
 
   const selection = useShopCatalogSelection({
@@ -85,11 +85,11 @@ function mountSelectionSync(options: {
       : null
   ))
   const treeInitialized = ref(false)
-  const applySelectedCategoryToForm = vi.fn()
-  const applySelectedItemToForm = vi.fn()
-  const initializeRootCategories = vi.fn()
-  const resetCreateCategoryForm = vi.fn()
-  const resetCreateItemForm = vi.fn()
+  const applySelectedCategoryToForm = vi.fn<(category: ShopCategoryRecord | null) => void>()
+  const applySelectedItemToForm = vi.fn<(item: ShopCatalogItemRecord | null) => void>()
+  const initializeRootCategories = vi.fn<(categories?: ShopCategoryRecord[]) => void>()
+  const resetCreateCategoryForm = vi.fn<() => void>()
+  const resetCreateItemForm = vi.fn<() => void>()
 
   useShopCatalogSelectionSync({
     activeFolderId,
