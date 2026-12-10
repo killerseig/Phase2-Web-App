@@ -524,10 +524,12 @@ export function mergeTimecardExportRemoteArchiveCardsWithLocalState<T extends Ti
 ) {
   const localCardsById = new Map(localCards.map((card) => [card.id, card]))
 
-  return nextCards.map((nextCard) => {
-    const hasPendingLocalState = pendingStateMaps.some((stateMap) => stateMap[nextCard.id])
-    return hasPendingLocalState ? localCardsById.get(nextCard.id) ?? nextCard : nextCard
-  })
+  const isPending = (id: string) => pendingStateMaps.some(state => state[id])
+  const remoteIds = new Set(nextCards.map(card => card.id))
+  return [
+    ...nextCards.map(card => isPending(card.id) ? localCardsById.get(card.id) ?? card : card),
+    ...localCards.filter(card => !remoteIds.has(card.id) && isPending(card.id)),
+  ]
 }
 
 export function getNextTimecardExportSortIndex(cards: readonly TimecardCardRecord[]) {

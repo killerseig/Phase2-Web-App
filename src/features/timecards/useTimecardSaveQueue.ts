@@ -48,7 +48,13 @@ export function useTimecardSaveQueue<TCard extends TimecardSaveQueueItem>(
   }
 
   async function persistCard(card: TCard): Promise<void> {
-    if (!options.canSave()) return
+    if (!options.canSave()) {
+      if (scheduledSaveIds[card.id]) {
+        saveError.value = 'This timecard is now read only. Copy your unsaved changes before leaving.'
+        throw new Error(saveError.value)
+      }
+      return
+    }
     clearSaveTimer(card.id)
     scheduledSaveIds[card.id] = true
     const existingSave = savePromises.get(card.id)

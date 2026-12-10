@@ -23,7 +23,7 @@ export function useJobTimecardSaveQueue({
   return useTimecardSaveQueue<TimecardCardRecord>({
     canSave: () => !!selectedWeek.value && canEditWeek.value,
     getCards: () => cards.value,
-    context: () => `${getCurrentUserId?.() ?? ''}|${selectedWeek.value?.id ?? ''}|${canEditWeek.value}`,
+    context: () => `${getCurrentUserId?.() ?? ''}|${selectedWeek.value?.id ?? ''}`,
     saveCard: async (card) => {
       const week = selectedWeek.value
       if (!week) return

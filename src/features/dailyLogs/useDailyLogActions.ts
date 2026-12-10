@@ -61,7 +61,9 @@ export function useDailyLogActions({
   const deleteDraftConfirmOpen = ref(false)
   const submittingLog = ref(false)
 
+  const createRequests = new Map<string, string>()
   async function handleCreateDraft(silent = false) {
+    if (creatingDraft.value) return
     if (!jobId.value || !job.value || !currentUserId.value) {
       setActionError('Load the job before creating a daily log.')
       return
@@ -90,7 +92,11 @@ export function useDailyLogActions({
     try {
       const actor = getActor()
       const draftPayload = clonePreparedPayload(createEmptyDailyLogPayload())
+      const scope = JSON.stringify([currentUserId.value, jobId.value, selectedDate.value])
+      const creationRequestId = createRequests.get(scope) ?? crypto.randomUUID()
+      createRequests.set(scope, creationRequestId)
       const createdId = await createDailyLogRecord({
+        creationRequestId,
         jobId: jobId.value,
         jobCode: job.value.code ?? null,
         jobName: job.value.name,
@@ -100,6 +106,7 @@ export function useDailyLogActions({
         payload: draftPayload,
       })
 
+      createRequests.delete(scope)
       selectedLogId.value = createdId
       resetForm()
       form.value = draftPayload

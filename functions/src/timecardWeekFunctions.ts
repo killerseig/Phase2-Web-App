@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   FieldValue,
   type DocumentReference,
@@ -565,72 +566,64 @@ export const listTimecardCardsForCurrentUser = onCall(async (request) => {
 })
 
 async function copyPreviousWeekCardsIntoDraft(input: {
-  targetWeekId: string
   targetWeekRef: DocumentReference
   jobId: string
   weekEndDate: string
   weekStartDate: string
-  ownerForemanUserId: string | null
 }) {
-  const targetCardsSnap = await db
-    .collection('timecardWeeks')
-    .doc(input.targetWeekId)
-    .collection('cards')
-    .limit(1)
-    .get()
+  return db.runTransaction(async (tx) => {
+    const week = await tx.get(input.targetWeekRef)
+    if (!week.exists || week.get('status') === 'submitted' || week.get('rolloverComplete')) return 0
+    const targetCardsSnap = await tx.get(input.targetWeekRef.collection('cards').limit(1))
 
-  if (!targetCardsSnap.empty) return 0
+    if (!targetCardsSnap.empty) return 0
 
-  const previousWeekQuery = db
-    .collection('timecardWeeks')
-    .where('jobId', '==', input.jobId)
-    .where('weekEndDate', '==', getPreviousSaturday(input.weekEndDate))
-
-  const previousWeekSnap = await previousWeekQuery.get()
-  const previousWeekDocs = previousWeekSnap.docs.sort((left, right) => {
-    const leftData = left.data() || {}
-    const rightData = right.data() || {}
-    return (
-      Number(text(rightData.status) === 'submitted') - Number(text(leftData.status) === 'submitted')
-      || numberOrZero(rightData.employeeCardCount) - numberOrZero(leftData.employeeCardCount)
-      || right.id.localeCompare(left.id)
-    )
-  })
-
-  let previousCardsSnap: QuerySnapshot | null = null
-  for (const previousWeekDoc of previousWeekDocs) {
-    const candidateCardsSnap = await db
+    const previousWeekQuery = db
       .collection('timecardWeeks')
-      .doc(previousWeekDoc.id)
-      .collection('cards')
-      .get()
+      .where('jobId', '==', input.jobId)
+      .where('weekEndDate', '==', getPreviousSaturday(input.weekEndDate))
 
-    if (!candidateCardsSnap.empty) {
-      previousCardsSnap = candidateCardsSnap
-      break
-    }
-  }
-
-  if (!previousCardsSnap || previousCardsSnap.empty) return 0
-
-  const batch = db.batch()
-  previousCardsSnap.docs
-    .sort((left, right) => numberOrZero(left.data()?.sortIndex) - numberOrZero(right.data()?.sortIndex))
-    .forEach((cardDoc, index) => {
-      const nextCardRef = db.collection('timecardWeeks').doc(input.targetWeekId).collection('cards').doc()
-      batch.set(nextCardRef, {
-        ...sanitizeCardPayload(cloneCardForNewWeek(cardDoc.data(), input.weekStartDate), input.weekStartDate, index),
-        createdAt: FieldValue.serverTimestamp(),
-      })
+    const previousWeekSnap = await tx.get(previousWeekQuery)
+    const previousWeekDocs = previousWeekSnap.docs.sort((left, right) => {
+      const leftData = left.data() || {}
+      const rightData = right.data() || {}
+      return (
+        Number(text(rightData.status) === 'submitted') - Number(text(leftData.status) === 'submitted')
+        || numberOrZero(rightData.employeeCardCount) - numberOrZero(leftData.employeeCardCount)
+        || right.id.localeCompare(left.id)
+      )
     })
 
-  batch.update(input.targetWeekRef, {
-    employeeCardCount: previousCardsSnap.size,
-    updatedAt: FieldValue.serverTimestamp(),
-  })
+    let previousCardsSnap: QuerySnapshot | null = null
+    for (const previousWeekDoc of previousWeekDocs) {
+      const candidateCardsSnap = await tx.get(previousWeekDoc.ref.collection('cards'))
 
-  await batch.commit()
-  return previousCardsSnap.size
+      if (!candidateCardsSnap.empty) {
+        previousCardsSnap = candidateCardsSnap
+        break
+      }
+    }
+
+    if (!previousCardsSnap || previousCardsSnap.empty) return 0
+
+    previousCardsSnap.docs
+      .sort((left, right) => numberOrZero(left.data()?.sortIndex) - numberOrZero(right.data()?.sortIndex))
+      .forEach((cardDoc, index) => {
+        const nextCardRef = input.targetWeekRef.collection('cards').doc()
+        tx.create(nextCardRef, {
+          ...sanitizeCardPayload(cloneCardForNewWeek(cardDoc.data(), input.weekStartDate), input.weekStartDate, index),
+          createdAt: FieldValue.serverTimestamp(),
+        })
+      })
+
+    tx.update(input.targetWeekRef, {
+      rolloverComplete: true,
+      employeeCardCount: previousCardsSnap.size,
+      updatedAt: FieldValue.serverTimestamp(),
+    })
+
+    return previousCardsSnap.size
+  })
 }
 
 export async function sendSubmittedWeekEmail(
@@ -785,54 +778,31 @@ export const ensureTimecardWeekRecord = onCall(async (request) => {
     .where('jobId', '==', jobId)
     .where('weekEndDate', '==', weekEndDate)
 
-  const existingSnap = await existingQuery.limit(1).get()
-
-  const existingDoc = existingSnap.docs[0]
-  if (existingDoc) {
-    const existingData = existingDoc.data() || {}
-    if (text(existingData.status) !== 'submitted') {
-      const weekStartDate = text(existingData.weekStartDate) || getWeekStartFromSaturday(weekEndDate)
-      await copyPreviousWeekCardsIntoDraft({
-        targetWeekId: existingDoc.id,
-        targetWeekRef: existingDoc.ref,
-        jobId,
-        weekEndDate,
-        weekStartDate,
-        ownerForemanUserId,
-      })
-    }
-
-    return { id: existingDoc.id }
-  }
-
   const weekStartDate = getWeekStartFromSaturday(weekEndDate)
-  const createdRef = await db.collection('timecardWeeks').add({
-    jobId,
-    jobCode,
-    jobName,
-    ownerForemanUserId,
-    ownerForemanName,
-    weekStartDate,
-    weekEndDate,
-    status: 'draft',
-    employeeCardCount: 0,
-    createdByUserId: request.auth.uid,
-    updatedByUserId: request.auth.uid,
-    submittedByUserId: null,
-    submittedAt: null,
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
+  const uid = request.auth.uid
+  const key = createHash('sha256').update(JSON.stringify([jobId, weekEndDate])).digest('hex')
+  const weekRef = db.collection('timecardWeeks').doc(key)
+  const target = await db.runTransaction(async (tx) => {
+    const current = await tx.get(weekRef)
+    if (current.exists) return current
+    const legacy = await tx.get(existingQuery.limit(1))
+    const existing = legacy.docs[0]
+    if (existing) return existing
+    tx.create(weekRef, {
+      jobId, jobCode, jobName, ownerForemanUserId, ownerForemanName,
+      weekStartDate, weekEndDate, status: 'draft', employeeCardCount: 0,
+      createdByUserId: uid, updatedByUserId: uid, submittedByUserId: null, submittedAt: null,
+      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    })
+    return current
   })
-
-  await copyPreviousWeekCardsIntoDraft({
-    targetWeekId: createdRef.id,
-    targetWeekRef: createdRef,
-    jobId,
-    weekEndDate,
-    weekStartDate,
-    ownerForemanUserId,
-  })
-  return { id: createdRef.id }
+  if (target.get('status') !== 'submitted' && !target.get('rolloverComplete')) {
+    await copyPreviousWeekCardsIntoDraft({
+      targetWeekRef: target.ref, jobId, weekEndDate,
+      weekStartDate: text(target.get('weekStartDate')) || weekStartDate,
+    })
+  }
+  return { id: target.id }
 })
 
 export const createTimecardCardRecord = onCall(async (request) => {
@@ -884,27 +854,36 @@ export const updateTimecardCardRecord = onCall(async (request) => {
   if (!weekStartDate) throw new HttpsError('invalid-argument', 'weekStartDate is required')
   if (!card || typeof card !== 'object') throw new HttpsError('invalid-argument', 'card is required')
 
-  const { weekRef, week, jobId } = await getWeekDoc(weekId)
+  const expectedVersion = text(request.data?.expectedVersion)
+  const { weekRef, jobId } = await getWeekDoc(weekId)
   const user = await getAuthorizedUser(request.auth.uid)
   await assertCanAccessWeek(user, jobId)
+  const uid = request.auth.uid
+  const cardRef = weekRef.collection('cards').doc(cardId)
 
-  if (text(week.status) === 'submitted' && !(user.role === 'admin' || user.role === 'payroll')) {
-    throw new HttpsError('failed-precondition', SUBMITTED_WEEK_LOCKED_MESSAGE)
-  }
-
-  const cardRef = db.collection('timecardWeeks').doc(weekId).collection('cards').doc(cardId)
-  const cardSnap = await cardRef.get()
-  if (!cardSnap.exists) {
-    throw new HttpsError('not-found', 'Timecard card not found.')
-  }
-
-  await cardRef.update(sanitizeCardPayload(card, weekStartDate))
-  await weekRef.update({
-    updatedAt: FieldValue.serverTimestamp(),
-    updatedByUserId: request.auth.uid,
+  return db.runTransaction(async (tx) => {
+    const [week, current] = await Promise.all([tx.get(weekRef), tx.get(cardRef)])
+    if (!week.exists || !current.exists) throw new HttpsError('not-found', 'This timecard no longer exists.')
+    if (week.get('status') === 'submitted' && user.role !== 'admin' && user.role !== 'payroll') {
+      throw new HttpsError('failed-precondition', SUBMITTED_WEEK_LOCKED_MESSAGE)
+    }
+    if (!expectedVersion) {
+      throw new HttpsError('failed-precondition', 'This tab needs an update. Copy your unsaved entries, reopen the timecard, and reapply them.')
+    }
+    const payload = sanitizeCardPayload(card, text(week.get('weekStartDate')) || weekStartDate)
+    const { updatedAt, ...fields } = payload
+    const editVersion = createHash('sha256').update(JSON.stringify([uid, expectedVersion, fields])).digest('hex')
+    const timestamp = current.get('updatedAt')
+    const millis = typeof timestamp?.toMillis === 'function' ? Math.floor(timestamp.toMillis()) : Date.parse(timestamp)
+    const stored = current.get('editVersion') || `legacy-${Number.isFinite(millis) ? millis : 0}`
+    if (stored === editVersion) return { success: true, editVersion }
+    if (stored !== expectedVersion) {
+      throw new HttpsError('failed-precondition', 'Someone else saved this timecard. Your changes are still on screen. Copy them, reopen the card, and reapply them to the latest version.')
+    }
+    tx.update(cardRef, { ...fields, editVersion, updatedAt })
+    tx.update(weekRef, { updatedAt, updatedByUserId: uid })
+    return { success: true, editVersion }
   })
-
-  return { success: true }
 })
 
 export const deleteTimecardCardRecord = onCall(async (request) => {

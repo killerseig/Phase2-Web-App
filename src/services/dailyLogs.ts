@@ -48,6 +48,7 @@ const pendingLogWrites = new Map<string, Promise<void>>()
 const submissionRequests = new Map<string, { signature: string; id: string }>()
 
 export interface CreateDailyLogInput {
+  creationRequestId?: string
   jobId: string
   jobCode: string | null
   jobName: string | null
