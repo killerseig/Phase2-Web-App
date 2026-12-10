@@ -113,6 +113,21 @@ try {
     parentId: 'folder-a',
     version: 1,
   })
+  // A scoped page must not fetch the remaining catalogue, or skip matching descendants.
+  const pageFixtures = ['a', 'b', 'c', 'd'].map(id => db.doc('sdsDocuments/page-' + id))
+  await Promise.all(pageFixtures.map((doc, i) => doc.set({
+    name: 'Page fixture', manufacturer: '', productCode: '', folderId: i === 3 ? '' : 'folder-b', archived: i === 1,
+  })))
+  const first = await call(admin, 'page', { pageSize: 1 })
+  assert.equal(first.scanned, 1)
+  assert.equal(first.sheets[0].id, 'page-a')
+  const second = await call(admin, 'page', { pageSize: 1, after: first.after })
+  assert.equal(second.sheets[0].id, 'page-c')
+  const nested = await call(admin, 'page', { folderId: 'folder-a', search: 'fixture' })
+  assert.deepEqual(nested.sheets.map(s => s.id), ['page-a', 'page-c'])
+  const picker = await call(admin, 'page', { jobId: 'sds-job', showArchived: true, pageSize: 500 })
+  assert.equal(picker.sheets.length, 4)
+  await Promise.all(pageFixtures.map(doc => doc.delete()))
   await denied(
     'Folder cycle',
     () =>

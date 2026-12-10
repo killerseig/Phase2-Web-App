@@ -1,3 +1,5 @@
+import { collection, query, where } from 'firebase/firestore'
+import { subscribeWorkflowQuery, notifyWorkflowWrite } from './workflowSubscriptions'
 import type { DocumentData, Unsubscribe } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import {
@@ -379,42 +381,6 @@ function sortDailyLogs(logs: DailyLogRecord[]) {
   })
 }
 
-function startCallablePollingSubscription<TRecord>(
-  fetchRecords: () => Promise<TRecord[]>,
-  onUpdate: (records: TRecord[]) => void,
-  onError?: (error: unknown) => void,
-): Unsubscribe {
-  let cancelled = false
-  let timerId: ReturnType<typeof setTimeout> | null = null
-
-  async function refresh() {
-    try {
-      const records = await fetchRecords()
-      if (!cancelled) {
-        onUpdate(records)
-      }
-    } catch (error) {
-      if (!cancelled) {
-        onError?.(error)
-      }
-    } finally {
-      if (!cancelled) {
-        timerId = setTimeout(refresh, 3000)
-      }
-    }
-  }
-
-  void refresh()
-
-  return () => {
-    cancelled = true
-    if (timerId) {
-      clearTimeout(timerId)
-      timerId = null
-    }
-  }
-}
-
 async function fetchDailyLogsForDateViaCallable(jobId: string, logDate: string) {
   const { functions } = requireFirebaseServices()
   const callable = httpsCallable<{ jobId: string; logDate: string }, ListDailyLogsResponse>(
@@ -435,7 +401,11 @@ export function subscribeDailyLogsForDate(
     return subscribeE2EDailyLogsForDate(jobId, logDate, onUpdate)
   }
 
-  return startCallablePollingSubscription(
+  const { db } = requireFirebaseServices()
+  return subscribeWorkflowQuery(
+    'dailyLogs',
+    query(collection(db, 'dailyLogs'), where('jobId', '==', jobId), where('logDate', '==', logDate)),
+    (docs) => sortDailyLogs(docs.map((doc) => normalizeDailyLog(doc.id, doc.data()))),
     () => fetchDailyLogsForDateViaCallable(jobId, logDate),
     onUpdate,
     onError,
@@ -465,6 +435,7 @@ export async function createDailyLogRecord(input: CreateDailyLogInput): Promise<
       throw new Error('Daily log did not return an id.')
     }
 
+    notifyWorkflowWrite('dailyLogs')
     return id
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to create daily log.'))
@@ -533,6 +504,7 @@ export async function updateDailyLogRecord(
   pendingLogWrites.set(dailyLogId, write)
   try {
     await write
+    notifyWorkflowWrite('dailyLogs')
   } catch (error) {
     throw dailyLogRequestError(error, normalizeError(error, 'Failed to update daily log.'))
   } finally {
@@ -572,6 +544,7 @@ export async function deleteDailyLogRecord(dailyLogId: string): Promise<void> {
       'deleteDailyLogRecordCallable',
     )
     await callable({ dailyLogId })
+    notifyWorkflowWrite('dailyLogs')
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to delete daily log.'))
   }

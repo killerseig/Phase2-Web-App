@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { getAuth, connectAuthEmulator, signInAnonymously, signOut } from 'firebase/auth'
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, terminate } from 'firebase/firestore'
+import { getFirestore, connectFirestoreEmulator, collection, query, where, getDocs, onSnapshot, doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, terminate } from 'firebase/firestore'
 import { getStorage, connectStorageEmulator, ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage'
 
 // Refuse to run against production even if the caller has application-default credentials.
@@ -61,6 +61,31 @@ try {
   await adminDb.doc('shopOrders/order-a').set({ jobId: 'job-a', status: 'draft' })
   await adminDb.doc('timecardWeeks/week-a').set({ jobId: 'job-a', status: 'draft', ownerForemanUserId: foreman.uid })
   await adminDb.doc(`userSetupCredentials/${admin.uid}`).set({ setupTokenHash: 'private-hash' })
+
+  const logQuery = query(collection(foreman.db, 'dailyLogs'), where('jobId', '==', 'job-a'), where('logDate', '==', '2026-09-12'))
+  const seen = []
+  const changes = Promise.withResolvers()
+  const stop = onSnapshot(logQuery, snap => {
+    seen.push(snap.docs.map(d => d.id).sort().join(','))
+    if (seen.length === 1) {
+      void adminDb.doc('dailyLogs/log-update').set({ jobId: 'job-a', logDate: '2026-09-12' }).catch(changes.reject)
+    } else if (seen.at(-1) === 'log-a,log-update') changes.resolve()
+  }, changes.reject)
+  const timeout = setTimeout(() => changes.reject(new Error('Expected the scoped listener to receive the change')), 15000)
+  try { await changes.promise } finally { clearTimeout(timeout); stop() }
+  assert.equal(seen[0], 'log-a')
+  for (const group of ['shopOrders', 'timecardWeeks']) {
+    assert.equal((await getDocs(query(collection(foreman.db, group), where('jobId', '==', 'job-a')))).size, 1)
+  }
+  await adminDb.doc('timecardWeeks/week-a/cards/test').set({ fullName: 'Test' })
+  assert.equal((await getDocs(collection(foreman.db, 'timecardWeeks/week-a/cards'))).size, 1)
+  assert.equal((await getDocs(collection(payroll.db, 'timecardWeeks/week-a/cards'))).size, 1)
+  for (const actor of [outsider, pm, inactive, anonymous]) {
+    await denied('Restricted week cards', () => getDocs(collection(actor.db, 'timecardWeeks/week-a/cards')))
+  }
+  await denied('Manager draft list', () => getDocs(query(collection(pm.db, 'timecardWeeks'), where('jobId', '==', 'job-a'))))
+  await denied('Other job week list', () => getDocs(query(collection(outsider.db, 'timecardWeeks'), where('jobId', '==', 'job-a'))))
+  assert.equal((await getDocs(query(collection(pm.db, 'timecardWeeks'), where('jobId', '==', 'job-a'), where('status', '==', 'submitted')))).size, 0)
 
   for (const actor of [foreman, outsider, anonymous, payroll, admin]) {
     await denied('Private setup credential read', () => getDoc(doc(actor.db, 'userSetupCredentials', admin.uid)))

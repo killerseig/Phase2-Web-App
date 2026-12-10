@@ -1,5 +1,9 @@
+import { useAuthStore } from '@/stores/auth'
+import { subscribeWorkflowQuery, notifyWorkflowWrite } from './workflowSubscriptions'
 import {
   collection,
+  query,
+  where,
   onSnapshot,
   type DocumentData,
   type Unsubscribe,
@@ -164,42 +168,6 @@ function sortCards(cards: TimecardCardRecord[]) {
   ))
 }
 
-function startCallablePollingSubscription<TRecord>(
-  fetchRecords: () => Promise<TRecord[]>,
-  onUpdate: (records: TRecord[]) => void,
-  onError?: (error: unknown) => void,
-): Unsubscribe {
-  let cancelled = false
-  let timerId: ReturnType<typeof setTimeout> | null = null
-
-  async function refresh() {
-    try {
-      const records = await fetchRecords()
-      if (!cancelled) {
-        onUpdate(records)
-      }
-    } catch (error) {
-      if (!cancelled) {
-        onError?.(error)
-      }
-    } finally {
-      if (!cancelled) {
-        timerId = setTimeout(refresh, 3000)
-      }
-    }
-  }
-
-  void refresh()
-
-  return () => {
-    cancelled = true
-    if (timerId) {
-      clearTimeout(timerId)
-      timerId = null
-    }
-  }
-}
-
 async function fetchTimecardWeeksViaCallable(
   jobId: string,
   ownerForemanUserId: string | null,
@@ -296,7 +264,19 @@ export function subscribeTimecardWeeks(
     return subscribeE2ETimecardWeeks(jobId, ownerForemanUserId, onUpdate, statusFilter)
   }
 
-  return startCallablePollingSubscription(
+  const { db } = requireFirebaseServices()
+  const constraints = [where('jobId', '==', jobId)]
+  if (statusFilter) constraints.push(where('status', '==', statusFilter))
+  if (ownerForemanUserId) {
+    const role = useAuthStore().rawRole
+    if (role !== 'foreman' && role !== 'shop-foreman') {
+      constraints.push(where('ownerForemanUserId', '==', ownerForemanUserId))
+    }
+  }
+  return subscribeWorkflowQuery(
+    'timecards',
+    query(collection(db, 'timecardWeeks'), ...constraints),
+    (docs) => sortWeeks(docs.map((doc) => normalizeWeek(doc.id, doc.data()))),
     () => fetchTimecardWeeksViaCallable(jobId, ownerForemanUserId, statusFilter),
     onUpdate,
     onError,
@@ -335,11 +315,33 @@ export function subscribeTimecardCards(
     return subscribeE2ETimecardCards(weekId, weekStartDate, burden, onUpdate)
   }
 
-  return startCallablePollingSubscription(
+  const { db } = requireFirebaseServices()
+  return subscribeWorkflowQuery(
+    'timecards',
+    collection(db, 'timecardWeeks', weekId, 'cards'),
+    (docs) => sortCards(docs.map((doc) => normalizeTimecardCardData(doc.id, doc.data(), weekStartDate, burden))),
     () => fetchTimecardCardsViaCallable(weekId, weekStartDate, burden),
     onUpdate,
     onError,
   )
+}
+
+// The archive already listens to week headers. A changed header invalidates only its own cards.
+export function loadArchiveWeekCards(
+  weekId: string, weekStartDate: string, burden: number,
+  onUpdate: (cards: TimecardCardRecord[]) => void, onError: (error: unknown) => void,
+): Unsubscribe {
+  if (isE2EActive()) {
+    const stop = subscribeE2ETimecardCards(weekId, weekStartDate, burden, onUpdate)
+    stop()
+    return () => {}
+  }
+  let active = true
+  void fetchTimecardCardsViaCallable(weekId, weekStartDate, burden).then(
+    (cards) => { if (active) onUpdate(cards) },
+    (error) => { if (active) onError(error) },
+  )
+  return () => { active = false }
 }
 
 export async function ensureTimecardWeek(input: EnsureTimecardWeekInput): Promise<string> {
@@ -356,6 +358,7 @@ export async function ensureTimecardWeek(input: EnsureTimecardWeekInput): Promis
       throw new Error('Timecard week did not return an id.')
     }
 
+    notifyWorkflowWrite('timecards')
     return id
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to open the timecard week.'))
@@ -396,6 +399,7 @@ export async function createTimecardCard(
       throw new Error('Timecard card did not return an id.')
     }
 
+    notifyWorkflowWrite('timecards')
     return cardId
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to add the employee card.'))
@@ -441,6 +445,7 @@ export async function updateTimecardCard(
       weekStartDate,
       card: sanitizeTimecardCardPayload(card, weekStartDate, burden, { includeUpdatedAt: false }),
     })
+    notifyWorkflowWrite('timecards')
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to save the timecard card.'))
   }
@@ -459,6 +464,7 @@ export async function deleteTimecardCard(weekId: string, cardId: string): Promis
       'deleteTimecardCardRecord',
     )
     await callable({ weekId, cardId })
+    notifyWorkflowWrite('timecards')
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to remove the timecard card.'))
   }
@@ -477,6 +483,7 @@ export async function deleteTimecardWeek(weekId: string): Promise<void> {
       'deleteTimecardWeekRecord',
     )
     await callable({ weekId })
+    notifyWorkflowWrite('timecards')
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to delete the timecard week.'))
   }
@@ -501,6 +508,7 @@ export async function submitTimecardWeek(
       weekId,
       actor,
     })
+    notifyWorkflowWrite('timecards')
     return result.data
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to submit the timecard week.'))
@@ -520,6 +528,7 @@ export async function reopenTimecardWeek(weekId: string): Promise<void> {
       'reopenTimecardWeekRecord',
     )
     await callable({ weekId })
+    notifyWorkflowWrite('timecards')
   } catch (error) {
     throw new Error(normalizeError(error, 'Failed to re-open the submitted timecard week for corrections.'))
   }

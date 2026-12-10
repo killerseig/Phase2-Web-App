@@ -27,7 +27,8 @@ it('consumes an outstanding search debounce during explicit refresh without disa
     search.value = 'Adhesive'
     await nextTick()
     await vi.advanceTimersByTimeAsync(300)
-    expect(load).toHaveBeenCalledTimes(2)
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(page).toHaveBeenCalledTimes(2)
     expect(page).toHaveBeenLastCalledWith({ search: 'Adhesive', showArchived: false })
   } finally { query.dispose(); scope.stop() }
 })

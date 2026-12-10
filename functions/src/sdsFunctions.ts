@@ -186,41 +186,46 @@ export const sdsWorkspace = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
   // Bounded legacy-compatible metadata search; no new indexes or public access.
   if (action === 'page') {
     const pageSize = data.pageSize ?? 100
-    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100)
-      throw new HttpsError('invalid-argument', 'Page size must be 1–100.')
     const search = sdsText(data.search ?? '', 'Search', 160).toLowerCase()
-    const after = sdsId(data.after, true)
     const folderId = sdsId(data.folderId, true)
-    const folders = await foldersRef.get()
-    const folderList = folders.docs.map((d) => ({ ...d.data(), id: d.id }) as SdsFolder)
-    folderPath(folderId, folderList)
-    let query = sheetsRef.orderBy(FieldPath.documentId()).limit(500)
-    if (after) query = query.startAfter(after)
-    const snapshot = await query.get()
+    const showArchived = data.showArchived === true
+    // The on-demand job binder picker requests the complete catalogue in 500-row chunks.
+    const maxPage = jobId && showArchived && !search && !folderId ? 500 : 100
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > maxPage)
+      throw new HttpsError('invalid-argument', `Page size must be 1–${maxPage}.`)
+
+    let query = sheetsRef.orderBy(FieldPath.documentId())
+    let folderIds: Set<string> | undefined
+    if (folderId) {
+      const folders = (await foldersRef.get()).docs.map(d => ({ ...d.data(), id: d.id }) as SdsFolder)
+      folderPath(folderId, folders)
+      folderIds = new Set(folders.filter(f => folderPath(f.id, folders).some(parent => parent.id === folderId)).map(f => f.id))
+      // One Firestore 'in' query supports up to 30 values. Larger trees retain cursor ordering.
+      if (folderIds.size <= 30) query = query.where('folderId', 'in', [...folderIds])
+    }
+    if (!showArchived && (!folderIds || folderIds.size > 30)) query = query.where('archived', '==', false)
+
     const found: SdsSheet[] = []
-    let cursor = after
+    let cursor = sdsId(data.after, true)
     let scanned = 0
-    for (const doc of snapshot.docs) {
-      cursor = doc.id
-      scanned++
-      const sheet = { ...doc.data(), id: doc.id } as SdsSheet
-      const matchesFolder =
-        !folderId ||
-        sheet.folderId === folderId ||
-        folderPath(sheet.folderId, folderList).some((f) => f.id === folderId)
-      const matchesSearch =
-        !search ||
-        `${sheet.name} ${sheet.manufacturer} ${sheet.productCode}`.toLowerCase().includes(search)
-      if ((data.showArchived === true || !sheet.archived) && matchesFolder && matchesSearch)
-        found.push(sheet)
-      if (found.length >= pageSize) break
+    // Limit each read to the remaining result slots so the next page never rereads discarded rows.
+    for (let batch = 0; batch < 5 && found.length < pageSize; batch++) {
+      const limit = pageSize - found.length
+      const next = cursor ? query.startAfter(cursor) : query
+      const snapshot = await next.limit(limit).get()
+      for (const doc of snapshot.docs) {
+        const sheet = { ...doc.data(), id: doc.id } as SdsSheet
+        const matchesSearch = !search || `${sheet.name} ${sheet.manufacturer} ${sheet.productCode}`.toLowerCase().includes(search)
+        if ((showArchived || !sheet.archived) && (!folderIds || folderIds.has(sheet.folderId)) && matchesSearch) found.push(sheet)
+        cursor = doc.id
+      }
+      scanned += snapshot.size
+      if (snapshot.size < limit) {
+        cursor = ''
+        break
+      }
     }
-    return {
-      sheets: found,
-      after: scanned < snapshot.size || snapshot.size === 500 ? cursor : '',
-      scanned,
-      searchMode: 'bounded-metadata-scan',
-    }
+    return { sheets: found, after: cursor, scanned, searchMode: 'bounded-metadata-scan' }
   }
   if (action === 'preflightImport') {
     requireAdmin(user)

@@ -17,6 +17,7 @@ export function useLibraryQuery(options: {
 }) {
   const { library, loading, loadFailed, nextPage, pageBusy, error } = options
   let generation = 0
+  let companyMetadata: SdsLibrary | undefined
   let disposed = false
   let searchTimer: ReturnType<typeof setTimeout> | undefined
   const context = () => ({ jobId: options.jobId.value, search: options.search.value, showArchived: options.showArchived.value })
@@ -24,10 +25,11 @@ export function useLibraryQuery(options: {
     !disposed && request === generation && scope.jobId === options.jobId.value &&
     // Job books are loaded once and filtered locally; only company pages use query filters.
     (!!scope.jobId || (scope.search === options.search.value && scope.showArchived === options.showArchived.value))
-  async function refresh() {
+  async function refresh(loadMetadata = true) {
     if (disposed) return
     // An explicit refresh already uses the latest search; consume its queued debounce.
     if (searchTimer) { clearTimeout(searchTimer); searchTimer = undefined }
+    if (loadMetadata) companyMetadata = undefined
     const request = ++generation
     const scope = context()
     loading.value = true
@@ -36,10 +38,13 @@ export function useLibraryQuery(options: {
     loadFailed.value = false
     error.value = ''
     try {
-      const loaded = await loadSds(scope.jobId, !scope.jobId)
+      const loaded = !scope.jobId && !loadMetadata && companyMetadata
+        ? { ...companyMetadata, sheets: [] }
+        : await loadSds(scope.jobId, !scope.jobId)
       if (!current(request, scope)) return
       let after = ''
       if (!scope.jobId) {
+        companyMetadata = { ...loaded, sheets: [] }
         const page = await loadSdsPage({
           search: scope.search,
           showArchived: scope.showArchived,
@@ -90,11 +95,12 @@ export function useLibraryQuery(options: {
     if (options.jobId.value) return
     if (searchTimer) clearTimeout(searchTimer)
     searchTimer = setTimeout(() => {
-      void refresh()
+      void refresh(false)
     }, 300)
   })
 
   function dispose() {
+    companyMetadata = undefined
     disposed = true
     generation++
     pageBusy.value = false
