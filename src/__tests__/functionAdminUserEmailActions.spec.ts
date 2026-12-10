@@ -1,3 +1,4 @@
+import type { SendEmailOptions } from '../../functions/src/emailService'
 import { createHash } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,7 +11,7 @@ beforeAll(async () => {
     auth: {},
     db: {},
     storageBucket: {
-      file: vi.fn(),
+      file: vi.fn<(...args: unknown[]) => unknown>(),
     },
   }))
 
@@ -22,19 +23,19 @@ beforeAll(async () => {
 
 function makeDependencies(overrides: Record<string, unknown> = {}) {
   return {
-    verifyAdminRole: vi.fn(async () => undefined),
-    isEmailEnabled: vi.fn(() => true),
-    getUserProfile: vi.fn(async () => ({
+    verifyAdminRole: vi.fn<() => Promise<undefined>>(async () => undefined),
+    isEmailEnabled: vi.fn<() => boolean>(() => true),
+    getUserProfile: vi.fn<() => Promise<{ email: string; firstName: string; lastName: string; }>>(async () => ({
       email: 'cj.blanchard@phase2co.com',
       firstName: 'CJ',
       lastName: 'Blanchard',
     })),
-    getAuthUser: vi.fn(async () => ({
+    getAuthUser: vi.fn<() => Promise<{ email: string; displayName: null; }>>(async () => ({
       email: 'cj.blanchard@phase2co.com',
       displayName: null,
     })),
-    sendInvite: vi.fn(async () => undefined),
-    sendPasswordReset: vi.fn(async () => undefined),
+    sendInvite: vi.fn<() => Promise<undefined>>(async () => undefined),
+    sendPasswordReset: vi.fn<() => Promise<undefined>>(async () => undefined),
     ...overrides,
   }
 }
@@ -124,7 +125,7 @@ describe('admin user account email handlers', () => {
     const denied = new Error('Admins only')
     Object.assign(denied, { code: 'permission-denied' })
     const unauthorized = makeDependencies({
-      verifyAdminRole: vi.fn(async () => {
+      verifyAdminRole: vi.fn<() => Promise<never>>(async () => {
         throw denied
       }),
     })
@@ -143,7 +144,7 @@ describe('admin user account email handlers', () => {
 
   it('does not report success when email is disabled or the Authentication account has no email', async () => {
     const disabled = makeDependencies({
-      isEmailEnabled: vi.fn(() => false),
+      isEmailEnabled: vi.fn<() => boolean>(() => false),
     })
     await expect(
       handleResendUserInviteByAdmin(
@@ -161,8 +162,8 @@ describe('admin user account email handlers', () => {
     expect(disabled.sendInvite).not.toHaveBeenCalled()
 
     const noEmail = makeDependencies({
-      getUserProfile: vi.fn(async () => ({ firstName: 'No', lastName: 'Email' })),
-      getAuthUser: vi.fn(async () => ({ email: null, displayName: null })),
+      getUserProfile: vi.fn<() => Promise<{ firstName: string; lastName: string; }>>(async () => ({ firstName: 'No', lastName: 'Email' })),
+      getAuthUser: vi.fn<() => Promise<{ email: null; displayName: null; }>>(async () => ({ email: null, displayName: null })),
     })
     await expect(
       handleSendUserPasswordResetByAdmin(
@@ -181,12 +182,12 @@ describe('admin user account email handlers', () => {
 
   it('rejects mismatched profile and Authentication emails instead of choosing one silently', async () => {
     const mismatched = makeDependencies({
-      getUserProfile: vi.fn(async () => ({
+      getUserProfile: vi.fn<() => Promise<{ email: string; firstName: string; lastName: string; }>>(async () => ({
         email: 'profile@example.com',
         firstName: 'Email',
         lastName: 'Mismatch',
       })),
-      getAuthUser: vi.fn(async () => ({
+      getAuthUser: vi.fn<() => Promise<{ email: string; displayName: null; }>>(async () => ({
         email: 'auth@example.com',
         displayName: null,
       })),
@@ -210,7 +211,7 @@ describe('admin user account email handlers', () => {
 
   it('returns distinct delivery failures for invite and password reset actions', async () => {
     const inviteFailure = makeDependencies({
-      sendInvite: vi.fn(async () => {
+      sendInvite: vi.fn<() => Promise<never>>(async () => {
         throw new Error('Graph invite failure')
       }),
     })
@@ -228,7 +229,7 @@ describe('admin user account email handlers', () => {
     })
 
     const resetFailure = makeDependencies({
-      sendPasswordReset: vi.fn(async () => {
+      sendPasswordReset: vi.fn<() => Promise<never>>(async () => {
         throw new Error('Graph reset failure')
       }),
     })
@@ -251,7 +252,7 @@ type SendUserInviteDependencies = NonNullable<Parameters<typeof sendUserInvite>[
 
 function makeInviteStateHarness(
   initialState: Record<string, unknown>,
-  deliverEmail: SendUserInviteDependencies['deliverEmail'] = vi.fn(async () => undefined),
+  deliverEmail: SendUserInviteDependencies['deliverEmail'] = vi.fn<(options: SendEmailOptions) => Promise<void>>(async () => undefined),
 ) {
   const deletedField = Symbol('deleted-field')
   let deliverySequence = 0
@@ -309,7 +310,7 @@ describe('individual invite state lifecycle', () => {
     const deliveryError = new Error('Graph delivery failed')
     const harness = makeInviteStateHarness(
       originalState,
-      vi.fn(async () => {
+      vi.fn<() => Promise<never>>(async () => {
         throw deliveryError
       }),
     )
@@ -341,7 +342,7 @@ describe('individual invite state lifecycle', () => {
     }
     let replaceState: ((nextState: Record<string, unknown>) => void) | null = null
     const deliveryError = new Error('Older delivery failed')
-    const deliverEmail = vi.fn(async () => {
+    const deliverEmail = vi.fn<() => Promise<never>>(async () => {
       replaceState?.(newerState)
       throw deliveryError
     })
@@ -402,7 +403,7 @@ describe('individual invite state lifecycle', () => {
 
   it('rejects an overlapping send while the current delivery lease is active', async () => {
     let finishFirstDelivery!: () => void
-    const deliverEmail = vi.fn(async () => {
+    const deliverEmail = vi.fn<() => Promise<void>>(async () => {
       await new Promise<void>((resolve) => {
         finishFirstDelivery = resolve
       })
@@ -459,7 +460,7 @@ describe('individual invite state lifecycle', () => {
       inviteDeliveryLeaseExpiresAt: new Date('2026-09-08T12:02:00.000Z'),
     }
     let replaceState: ((nextState: Record<string, unknown>) => void) | null = null
-    const deliverEmail = vi.fn(async () => {
+    const deliverEmail = vi.fn<() => Promise<void>>(async () => {
       replaceState?.(newerState)
     })
     const harness = makeInviteStateHarness(

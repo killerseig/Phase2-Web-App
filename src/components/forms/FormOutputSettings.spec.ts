@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import FormOutputSettings from './FormOutputSettings.vue'
 import { nearMissSafetyObservation, newField } from '../../features/forms/model'
 
-vi.mock('@/services/forms', () => ({ formApi: vi.fn(), isFormServerEnabled: () => false }))
+vi.mock('@/services/forms', () => ({ formApi: vi.fn<typeof import("@/services/forms")["formApi"]>(), isFormServerEnabled: () => false }))
 
 describe('matrix output preview sample values', () => {
   it('keeps settings unchanged when opening secondary help and shows consequential public/private rules', async () => {

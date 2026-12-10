@@ -400,7 +400,7 @@ test('job dashboard management returns to its original selected job', async ({ p
 for (const scope of ['role', 'job'] as const) test(`${scope} editor saves free placement and resize without changing scope`, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1100 })
   const api = await mockShared(page)
-  const key = scope === 'job' ? 'all-jobs' : 'role-admin'
+  const key = { job: 'all-jobs', role: 'role-admin' }[scope]
   api.templates.set(key, { version: 1, allowRoleEditing: false, widgets: [
     { id: 'text', type: 'text', title: 'Positioned text', text: 'Test', span: 4 },
     { id: 'required', type: scope === 'job' ? 'workflows' : 'jobs', title: 'Required tool', text: '', span: 4 },

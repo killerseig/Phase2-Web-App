@@ -12,10 +12,10 @@ import {
 import type { ShopCatalogItemRecord, ShopCategoryRecord } from '@/types/domain'
 
 vi.mock('@/services/shopCatalog', () => ({
-  createShopCatalogItem: vi.fn(),
-  createShopCategory: vi.fn(),
-  updateShopCatalogItem: vi.fn(),
-  updateShopCategory: vi.fn(),
+  createShopCatalogItem: vi.fn<typeof import("@/services/shopCatalog")["createShopCatalogItem"]>(),
+  createShopCategory: vi.fn<typeof import("@/services/shopCatalog")["createShopCategory"]>(),
+  updateShopCatalogItem: vi.fn<typeof import("@/services/shopCatalog")["updateShopCatalogItem"]>(),
+  updateShopCategory: vi.fn<typeof import("@/services/shopCatalog")["updateShopCategory"]>(),
 }))
 
 const createShopCatalogItemMock = vi.mocked(createShopCatalogItem)
@@ -76,12 +76,12 @@ function mountFormWorkflows(options: {
   const saveLoading = ref(false)
   const expandedCategoryIds = ref<string[]>(['cat-existing'])
   const selectedInspectorKey = ref('root')
-  const ensureExpandedToCategory = vi.fn()
-  const resetDetailMessages = vi.fn(() => {
+  const ensureExpandedToCategory = vi.fn<(categoryId: string | null) => void>()
+  const resetDetailMessages = vi.fn<() => void>(() => {
     detailError.value = ''
     detailInfo.value = ''
   })
-  const showInspectorPanel = vi.fn()
+  const showInspectorPanel = vi.fn<() => void>()
   const createErrors: Array<{ error: unknown; fallbackMessage: string }> = []
   const createErrorMessages: string[] = []
   const detailErrors: Array<{ error: unknown; fallbackMessage: string }> = []

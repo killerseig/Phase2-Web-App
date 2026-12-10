@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   websiteVideo,
   publicHttpsUrl,
@@ -47,11 +47,10 @@ describe('interactive website widgets', () => {
         },
       ]
       expect(interactiveWidgetErrors(section)).toEqual([])
-      if (type === 'downloads') {
-        section.items[0]!.linkUrl = '/login'
-        expect(interactiveWidgetErrors(section)).toHaveLength(1)
-      }
     }
+    const downloads = newSection('downloads')
+    downloads.items = [{ ...newItem(), title: 'Details', linkLabel: 'Download', linkUrl: '/login' }]
+    expect(interactiveWidgetErrors(downloads)).toHaveLength(1)
     const section = newSection('video')
     const site = {
       name: 'Site',

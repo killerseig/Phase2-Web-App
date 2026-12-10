@@ -9,12 +9,12 @@ let activeWrapper: VueWrapper | null = null
 function mountLifecycle(jobId: Ref<string | null>) {
   activeWrapper?.unmount()
 
-  const startRecipientDefaultsSubscription = vi.fn()
-  const stopLogsSubscription = vi.fn()
-  const stopRecipientDefaultsSubscription = vi.fn()
-  const stopRouteJobSubscription = vi.fn()
-  const subscribeLogsForSelectedDate = vi.fn()
-  const subscribeRouteJob = vi.fn()
+  const startRecipientDefaultsSubscription = vi.fn<() => void>()
+  const stopLogsSubscription = vi.fn<() => void>()
+  const stopRecipientDefaultsSubscription = vi.fn<() => void>()
+  const stopRouteJobSubscription = vi.fn<() => void>()
+  const subscribeLogsForSelectedDate = vi.fn<() => void | Promise<void>>()
+  const subscribeRouteJob = vi.fn<() => void>()
 
   const Harness = defineComponent({
     name: 'DailyLogSubscriptionLifecycleHarness',

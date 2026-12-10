@@ -14,7 +14,7 @@ describe('free dashboard placement', () => {
     { x: 0, y: Infinity, w: 8, h: 9 }, { x: 0, y: 0, w: 1, h: 9 },
     { x: 0, y: 999, w: 8, h: 9 }, { x: 0, y: 0, w: 8, h: 9, css: 'bad' },
   ])('rejects unsafe geometry %j', placement => {
-    expect(() => validateSharedWidgets([{ ...widget, placement }], 'personal')).toThrow()
+    expect(() => validateSharedWidgets([{ ...widget, placement }], 'personal')).toThrow('Invalid widget placement.')
   })
   it('resizes at the original position and clamps the edge instead of shifting the widget', () => {
     expect(resizeWidget({ x: 10, y: 20, w: 8, h: 9 }, 50, 4)).toEqual({ x: 10, y: 20, w: 14, h: 13 })

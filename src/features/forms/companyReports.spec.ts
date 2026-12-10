@@ -11,7 +11,7 @@ describe('requested company report delivery', () => {
     expect(valid.output?.template).toBe('')
     expect(valid.recipients).toEqual([])
     expect(withCompanyReportDelivery(draft).fields).toEqual(draft.fields)
-    expect(() => validateFormAnswers(valid, { 'report-recipients': ['bad-address'] }, false)).toThrow()
+    expect(() => validateFormAnswers(valid, { 'report-recipients': ['bad-address'] }, false)).toThrow('Send report to: enter up to 10 valid email addresses.')
     const recipients = validateFormAnswers(valid, { 'report-recipients': ['staff@example.com', 'staff@example.com'] }, false)['report-recipients']
     expect(recipients).toEqual(['staff@example.com'])
   })

@@ -2,7 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SdsFileViewer from '@/components/dashboard/SdsFileViewer.vue'
 import { sdsCommand } from '@/services/sds'
-vi.mock('@/services/sds', () => ({ sdsCommand: vi.fn(), sdsErrorMessage: (e: Error) => e.message }))
+vi.mock('@/services/sds', () => ({ sdsCommand: vi.fn<typeof import("@/services/sds")["sdsCommand"]>(), sdsErrorMessage: (e: Error) => e.message }))
 vi.mock('@/features/documents/viewerSession', async importOriginal => {
   const actual = await importOriginal<typeof import('@/features/documents/viewerSession')>()
   return { ...actual, loadPdfViewer: async () => ({ __esModule: true, default: { name: 'SyntheticPdfPreview', props: ['url'], emits: ['settled'], template: '<div data-testid="pdf-preview" :data-url="url"></div>' } }), createViewerSession: () => ({ ...actual.createViewerSession(), prepare: async () => {} }) }

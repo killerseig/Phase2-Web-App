@@ -104,8 +104,8 @@ describe('RoleDashboardView', () => {
         type: 'general',
       },
     ]
-    jobs.subscribeVisibleJobs = vi.fn()
-    jobs.stopJobsSubscription = vi.fn()
+    jobs.subscribeVisibleJobs = vi.fn<() => Promise<void>>()
+    jobs.stopJobsSubscription = vi.fn<() => void>()
 
     const wrapper = mount(RoleDashboardView, {
       global: {

@@ -40,6 +40,7 @@ export function safeWebsiteLink(value: string): boolean {
       url.protocol === 'https:' &&
       !url.username &&
       !url.password &&
+      // oxlint-disable-next-line no-control-regex -- Reject or strip ASCII controls from untrusted input.
       !/[\s<>\u0000-\u001f]/.test(value)
     )
   } catch {
@@ -68,7 +69,7 @@ export function inlineText(text: string, depth = 0): TextNode[] {
     let index = start
     while (index < text.length) {
       const rest = text.slice(index)
-      const escaped = /^\\([\\*\[\]#.-])/.exec(rest)
+      const escaped = /^\\([\\*[\]#.-])/.exec(rest)
       if (escaped) {
         literal(escaped[1]!)
         index += escaped[0].length

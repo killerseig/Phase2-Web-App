@@ -1,7 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import AnnouncementRecipientPicker from '@/components/dashboard/AnnouncementRecipientPicker.vue'
-const fake = vi.hoisted(() => ({ command: vi.fn() }))
+const fake = vi.hoisted(() => ({ command: vi.fn<(...args: unknown[]) => unknown>() }))
 vi.mock('@/services/sharedDashboards', () => ({sharedDashboardCommand: fake.command}))
 const person = {uid:'person-a',name:'Pat Foreman',email:'pat@example.invalid',role:'foreman'}
 describe('announcement recipient selection', () => {

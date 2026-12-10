@@ -1,7 +1,8 @@
+import { openBuilderPanel } from './helpers/formFixture.js'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, test, type Page } from './helpers/test'
-import type { TestInfo } from '@playwright/test'
+import type { Locator, TestInfo } from '@playwright/test'
 import {
   createJobsFixture,
   gotoPhase2App,
@@ -195,14 +196,11 @@ for (const device of devices)
       await references(page)
       await gotoPhase2App(page, '/admin/forms', createJobsFixture())
       await page.getByRole('button', { name: 'New form', exact: true }).click()
-      const panels = page.getByRole('navigation', { name: 'Builder panels' })
-      if (device.width <= 900)
-        await panels.getByRole('button', { name: 'Editor', exact: true }).click()
+      await openBuilderPanel(page, 'Editor')
       await page.getByRole('button', { name: 'Add fields', exact: true }).click()
       await page.getByRole('button', { name: 'Add text', exact: true }).click()
       await page.getByLabel('Selected field label', { exact: true }).fill('Project')
-      if (device.width <= 900)
-        await panels.getByRole('button', { name: 'Canvas', exact: true }).click()
+      await openBuilderPanel(page, 'Canvas')
       await expect(page.getByRole('article', { name: 'Field 1', exact: true })).toContainText(
         'Project',
       )
@@ -286,14 +284,7 @@ for (const device of devices)
         expect(
           await page.getByTestId('sds-module').evaluate((element) => element.clientWidth),
         ).toBeGreaterThanOrEqual(availableWidth - 2)
-        if (device.width <= 820) {
-          await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
-          expect(
-            await page
-              .getByRole('region', { name: 'File viewer', exact: true })
-              .evaluate((element) => element.clientWidth / element.parentElement!.clientWidth),
-          ).toBeGreaterThan(0.95)
-        }
+        await checkCompactFileViewer(page, device.width)
         await contained(page)
         await screenshot(page, 'document-viewer', info)
         await openLibraryFiles(page)
@@ -348,13 +339,7 @@ for (const device of devices)
       await contained(page, '.public-website')
       const navigation = page.locator('.public-website .section-navigation').first()
       await expect(navigation).toBeVisible()
-      if (device.width <= 900) {
-        await navigation.getByRole('button', { name: /menu/i }).click()
-        await expect(
-          navigation.getByRole('link', { name: 'Employee login', exact: true }),
-        ).toBeVisible()
-        await navigation.getByRole('button', { name: /menu/i }).click()
-      }
+      await checkMobileNavigation(navigation, device.width)
       await screenshot(page, 'public-' + sitePage.slug, info)
       const sectionBounds = await page
         .locator('.public-website .website-section')
@@ -418,7 +403,7 @@ for (const device of devices)
       const canvasTab = page
         .getByRole('navigation', { name: 'Builder panels' })
         .getByRole('button', { name: 'Canvas', exact: true })
-      if (await canvasTab.isVisible()) await canvasTab.click()
+      await openCanvasTab(canvasTab)
       await expect(page.getByLabel('Website grid workspace', { exact: true })).toBeVisible()
       await contained(page)
       await screenshot(page, 'website-' + mode.toLowerCase() + '-canvas', info)
@@ -429,3 +414,28 @@ for (const device of devices)
     await contained(page)
     await screenshot(page, 'website-settings', info)
   })
+
+async function checkCompactFileViewer(page: Page, width: number) {
+  if (width <= 820) {
+    await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
+    expect(
+      await page
+        .getByRole('region', { name: 'File viewer', exact: true })
+        .evaluate((element) => element.clientWidth / element.parentElement!.clientWidth),
+    ).toBeGreaterThan(0.95)
+  }
+}
+
+async function checkMobileNavigation(navigation: Locator, width: number) {
+  if (width <= 900) {
+    await navigation.getByRole('button', { name: /menu/i }).click()
+    await expect(
+      navigation.getByRole('link', { name: 'Employee login', exact: true }),
+    ).toBeVisible()
+    await navigation.getByRole('button', { name: /menu/i }).click()
+  }
+}
+
+async function openCanvasTab(tab: Locator) {
+  if (await tab.isVisible()) await tab.click()
+}

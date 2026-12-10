@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DashboardAnnouncements from '@/components/dashboard/DashboardAnnouncements.vue'
 import { useAuthStore } from '@/stores/auth'
-const fake = vi.hoisted(() => ({ command: vi.fn(), auth: {currentUser:{uid:'viewer'}, rawRole:'foreman', hasWorkspaceAccess:true, assignedJobIds: [] as string[]} }))
+const fake = vi.hoisted(() => ({ command: vi.fn<(...args: unknown[]) => unknown>(), auth: {currentUser:{uid:'viewer'}, rawRole:'foreman', hasWorkspaceAccess:true, assignedJobIds: [] as string[]} }))
 vi.mock('@/services/sharedDashboards', () => ({sharedDashboardCommand: fake.command}))
 vi.mock('@/stores/auth', async () => { const {reactive} = await import('vue'); const auth = reactive(fake.auth); return {useAuthStore: () => auth} })
 const auth = useAuthStore() as unknown as typeof fake.auth

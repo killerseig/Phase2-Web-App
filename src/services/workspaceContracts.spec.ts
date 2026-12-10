@@ -5,7 +5,7 @@ import { websiteCommand } from './website'
 import { sharedDashboardCommand } from './sharedDashboards'
 import type { WebsiteSite } from '@/features/website/types'
 
-const fake = vi.hoisted(() => ({ callable: vi.fn(), invoke: vi.fn(), functions: {} }))
+const fake = vi.hoisted(() => ({ callable: vi.fn<(...args: unknown[]) => unknown>(), invoke: vi.fn<(...args: unknown[]) => unknown>(), functions: {} }))
 vi.mock('firebase/functions', () => ({ httpsCallable: fake.callable }))
 vi.mock('@/firebase', () => ({
   hasFirebaseConfig: true,

@@ -11,7 +11,7 @@ import type {
 } from '@/types/domain'
 
 vi.mock('@/services/timecards', () => ({
-  createTimecardCard: vi.fn(),
+  createTimecardCard: vi.fn<typeof import("@/services/timecards")["createTimecardCard"]>(),
 }))
 
 const createTimecardCardMock = vi.mocked(createTimecardCard)
@@ -100,15 +100,15 @@ function mountCreateActions(options: {
     options.selectedWeek === undefined ? makeWeek() : options.selectedWeek,
   )
   const selectedWeekStartDate = ref(options.selectedWeekStartDate ?? '2026-06-14')
-  const closeCreateTray = vi.fn()
-  const expandAndSelectCard = vi.fn()
-  const resetCustomCardForm = vi.fn(() => {
+  const closeCreateTray = vi.fn<() => void>()
+  const expandAndSelectCard = vi.fn<(cardId: string) => void>()
+  const resetCustomCardForm = vi.fn<() => void>(() => {
     Object.assign(customCardForm, createEmptyJobTimecardCustomCardForm())
   })
-  const resetPageAndSaveMessages = vi.fn()
-  const scrollCardIntoView = vi.fn()
-  const setPageError = vi.fn()
-  const setPageErrorMessage = vi.fn()
+  const resetPageAndSaveMessages = vi.fn<() => void>()
+  const scrollCardIntoView = vi.fn<(cardId: string) => void>()
+  const setPageError = vi.fn<(error: unknown, fallbackMessage: string) => void>()
+  const setPageErrorMessage = vi.fn<(message: string) => void>()
 
   const actions = useJobTimecardCreateActions({
     actionLoading,

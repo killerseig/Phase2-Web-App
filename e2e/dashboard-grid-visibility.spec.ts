@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { expect, test, type Page } from './helpers/test.js'
 import { mockDashboard } from './helpers/dashboardFixture.js'
 import { createJobsFixture, gotoPhase2App } from './helpers/phase2AppFixture.js'
@@ -76,20 +77,21 @@ for (const scope of [
   { name: 'role', key: 'role-admin', url: '/dashboards/role-home' },
   { name: 'job', key: 'all-jobs', url: '/dashboards/job-home/job-1' },
 ]) {
+  const widgets = [structuredClone(legacyText)]
+  if (scope.name !== 'personal')
+    widgets.push({
+      id: 'required',
+      type: scope.name === 'job' ? 'workflows' : 'jobs',
+      span: 12,
+      title: 'Required tools',
+      text: '',
+    })
+
   test(`${scope.name} grid paints real snap points over an opaque legacy widget`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1600, height: 1000 })
     const api = await mockDashboard(page)
-    const widgets = [structuredClone(legacyText)]
-    if (scope.name !== 'personal')
-      widgets.push({
-        id: 'required',
-        type: scope.name === 'job' ? 'workflows' : 'jobs',
-        span: 12,
-        title: 'Required tools',
-        text: '',
-      })
     api.layouts.set(scope.key, { version: 1, widgets })
     await gotoPhase2App(page, scope.url, createJobsFixture())
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
@@ -133,11 +135,7 @@ for (const scope of [
     await page.getByLabel('Show grid', { exact: true }).check()
     await expect(overlay).toBeVisible()
     // Click at a painted intersection: the decorative overlay must not intercept it.
-    if (await widget.evaluate((el) => el.classList.contains('is-selected')))
-      await widget.click({
-        position: { x: points.major.x - bounds.x, y: points.major.y - bounds.y },
-        modifiers: ['Control'],
-      })
+    await deselectWidget(widget, points.major, bounds)
     await expect(widget).not.toHaveClass(/is-selected/)
     await page.mouse.click(points.major.x, points.major.y)
     await expect(widget).toHaveClass(/is-selected/)
@@ -200,11 +198,7 @@ test('a nested canvas paints its own snap points without parent grid dots', asyn
   const parent = await surface(page)
   const nested = await surface(page, 'panel')
   const child = (await page.locator('[data-widget-id="opaque"]').boundingBox())!
-  const withinBlankContent = (point: Point) =>
-    point.x > child.x + child.width * 0.5 &&
-    point.x < child.x + child.width - 15 &&
-    point.y > child.y + 100 * nested.scale &&
-    point.y < child.y + 230 * nested.scale
+  const withinBlankContent = (point: Point) => insideBlankContent(point, child, nested.scale)
   const distance = (value: number, step: number) =>
     Math.abs(value - Math.round(value / step) * step)
   const awayFrom = (point: Point, grid: typeof parent) =>
@@ -332,3 +326,16 @@ test('workspace grid follows pan, zoom and native scroll without editing the lay
     0,
   )
 })
+
+async function deselectWidget(widget: Locator, point: Point, bounds: Point) {
+  if (await widget.evaluate((el) => el.classList.contains('is-selected')))
+    await widget.click({
+      position: { x: point.x - bounds.x, y: point.y - bounds.y },
+      modifiers: ['Control'],
+    })
+}
+
+function insideBlankContent(point: Point, child: Point & { width: number }, scale: number) {
+  return point.x > child.x + child.width * 0.5 && point.x < child.x + child.width - 15 &&
+    point.y > child.y + 100 * scale && point.y < child.y + 230 * scale
+}

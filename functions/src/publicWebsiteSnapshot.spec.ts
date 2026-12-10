@@ -13,7 +13,7 @@ describe('publish-time HTML boundary', () => {
     expect(html).toContain('published-website-snapshot')
   })
   it('never serializes drafts, private delivery addresses, user/job records or hidden sections', () => {
-    for (const data of [{ ...site, savedSections: [] }, { ...site, customWidgets: [] }, { ...site, userRecords: [] }, { ...site, jobRecords: [] }, { ...site, forms: [{ delivery: { to: ['private@example.invalid'] } }] }, { ...site, pages: [{ ...site.pages[0]!, sections: [{ hidden: true }] }] }]) expect(() => assertPublic(data as WebsiteSite)).toThrow()
+    for (const data of [{ ...site, savedSections: [] }, { ...site, customWidgets: [] }, { ...site, userRecords: [] }, { ...site, jobRecords: [] }, { ...site, forms: [{ delivery: { to: ['private@example.invalid'] } }] }, { ...site, pages: [{ ...site.pages[0]!, sections: [{ hidden: true }] }] }]) expect(() => assertPublic(data as WebsiteSite)).toThrow(/(?:Hidden\/draft sections cannot be generated\.|Only sanitized published content can be generated\.)/)
     expect(() => assertPublic({ ...site, sharedLayout: site.pages[0] })).not.toThrow()
   })
   it('escapes embedded JSON and titles so content cannot break out of inert data or the title element', () => {

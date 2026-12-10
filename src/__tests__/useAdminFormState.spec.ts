@@ -34,7 +34,7 @@ function makeEmployee(overrides: Partial<EmployeeRecord> = {}): EmployeeRecord {
 
 describe('useUserFormState', () => {
   it('owns create-form defaults, field updates, assignment toggles, admin personal jobs, and reset messaging', async () => {
-    const resetCreateMessages = vi.fn()
+    const resetCreateMessages = vi.fn<() => void>()
     const formState = useUserFormState({ resetCreateMessages })
 
     expect(formState.createForm).toEqual({
@@ -74,7 +74,7 @@ describe('useUserFormState', () => {
   })
 
   it('hydrates selected users, normalizes editable roles, tracks dirty detail changes, and preserves admin personal assignments', async () => {
-    const formState = useUserFormState({ resetCreateMessages: vi.fn() })
+    const formState = useUserFormState({ resetCreateMessages: vi.fn<() => void>() })
     const projectManager = makeUser({
       assignedJobIds: ['job-b', 'job-a'],
       role: 'project-manager',
@@ -140,7 +140,7 @@ describe('useUserFormState', () => {
   })
 
   it('keeps non-assignable stored roles out of job assignments without marking them dirty', async () => {
-    const formState = useUserFormState({ resetCreateMessages: vi.fn() })
+    const formState = useUserFormState({ resetCreateMessages: vi.fn<() => void>() })
     const payrollUser = makeUser({
       assignedJobIds: ['job-a'],
       email: 'payroll@phase2co.com',
@@ -171,8 +171,8 @@ describe('useUserFormState', () => {
 
 describe('useEmployeeFormState', () => {
   it('owns create-form updates, boolean updates, reset behavior, and reset messaging', () => {
-    const resetCreateMessages = vi.fn()
-    const clearDetailError = vi.fn()
+    const resetCreateMessages = vi.fn<() => void>()
+    const clearDetailError = vi.fn<() => void>()
     const formState = useEmployeeFormState({
       clearDetailError,
       resetCreateMessages,
@@ -209,8 +209,8 @@ describe('useEmployeeFormState', () => {
   })
 
   it('hydrates selected employees, clears detail errors, tracks sync state, and updates detail fields', async () => {
-    const resetCreateMessages = vi.fn()
-    const clearDetailError = vi.fn()
+    const resetCreateMessages = vi.fn<() => void>()
+    const clearDetailError = vi.fn<() => void>()
     const formState = useEmployeeFormState({
       clearDetailError,
       resetCreateMessages,

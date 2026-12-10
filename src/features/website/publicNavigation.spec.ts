@@ -3,7 +3,7 @@ import { installPublicNavigation } from './publicNavigation'
 import type { Router } from 'vue-router'
 describe('public-only navigation', () => {
   it('keeps public links in-app and preserves login, external links, downloads and new-tab actions', () => {
-    const push = vi.fn(), root = document.createElement('div'); document.body.appendChild(root)
+    const push = vi.fn<(...args: unknown[]) => unknown>(), root = document.createElement('div'); document.body.appendChild(root)
     const cleanup = installPublicNavigation({ push } as unknown as Router, root)
     function click(href: string, options = {}, attributes = '') {
       root.innerHTML = `<a href="${href}" ${attributes}>Open</a>`

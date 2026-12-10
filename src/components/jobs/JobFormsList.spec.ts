@@ -5,7 +5,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import JobFormsList from './JobFormsList.vue'
 import ModuleLauncherGrid from './ModuleLauncherGrid.vue'
 import { getJobDashboardModules } from '@/features/jobs/jobDashboardModules'
-const { api, user } = vi.hoisted(() => ({ api: vi.fn(), user: { currentUser: { uid: 'reviewer' }, rawRole: 'foreman', hasWorkspaceAccess: true } }))
+const { api, user } = vi.hoisted(() => ({ api: vi.fn<(...args: unknown[]) => unknown>(), user: { currentUser: { uid: 'reviewer' }, rawRole: 'foreman', hasWorkspaceAccess: true } }))
 vi.mock('@/services/forms', () => ({ formApi: api }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => reactive(user) }))
 const template = (id: string, title: string, overrides = {}) => ({ id, latestVersion: 1, archived: false, definition: { title, access: { respondentRoles: ['foreman'] } }, ...overrides })

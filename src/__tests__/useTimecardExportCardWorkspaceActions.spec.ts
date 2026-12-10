@@ -62,17 +62,17 @@ function mountWorkspaceActions(options: {
 } = {}) {
   const saveError = ref('Needs attention.')
   const sortMode = ref<TimecardExportSortMode>(options.sortMode ?? 'number')
-  const clearCardMeasurements = vi.fn()
-  const pruneCardEditStates = vi.fn()
-  const pruneCardMeasurements = vi.fn()
-  const pruneSaveQueueToIds = vi.fn()
-  const resetCardEditStates = vi.fn()
-  const resetCardSelectionState = vi.fn()
-  const resetMessages = vi.fn()
-  const resetSaveQueueState = vi.fn()
-  const scheduleCardSave = vi.fn()
-  const selectCard = vi.fn()
-  const syncCardSelectionState = vi.fn()
+  const clearCardMeasurements = vi.fn<() => void>()
+  const pruneCardEditStates = vi.fn<(validIds: Set<string>) => void>()
+  const pruneCardMeasurements = vi.fn<(validIds: Set<string>) => void>()
+  const pruneSaveQueueToIds = vi.fn<(validIds: Set<string>) => void>()
+  const resetCardEditStates = vi.fn<() => void>()
+  const resetCardSelectionState = vi.fn<() => void>()
+  const resetMessages = vi.fn<() => void>()
+  const resetSaveQueueState = vi.fn<() => void>()
+  const scheduleCardSave = vi.fn<(card: TimecardExportArchiveCardRecord) => void>()
+  const selectCard = vi.fn<(cardId: string) => void>()
+  const syncCardSelectionState = vi.fn<(cards: TimecardExportArchiveCardRecord[], sortedCards?: TimecardExportArchiveCardRecord[]) => void>()
   const actions = useTimecardExportCardWorkspaceActions({
     clearCardMeasurements,
     collator: new Intl.Collator('en-US', { numeric: true, sensitivity: 'base' }),
@@ -204,7 +204,7 @@ describe('useTimecardExportCardWorkspaceActions', () => {
   it('scrolls export cards into view on the next animation frame', () => {
     const element = document.createElement('div')
     element.id = 'timecard-export-card-card-1'
-    element.scrollIntoView = vi.fn()
+    element.scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>()
     document.body.appendChild(element)
     const requestAnimationFrameSpy = vi
       .spyOn(window, 'requestAnimationFrame')

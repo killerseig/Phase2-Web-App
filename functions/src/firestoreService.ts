@@ -1,3 +1,4 @@
+import type { DocumentData } from 'firebase-admin/firestore'
 /**
  * Firestore Service
  * Reusable queries and data fetching functions
@@ -186,7 +187,7 @@ export async function verifyAdminRole(uid: string): Promise<void> {
 /**
  * Get daily log by ID
  */
-export async function getDailyLog(jobId: string, dailyLogId: string): Promise<any> {
+export async function getDailyLog(jobId: string, dailyLogId: string): Promise<DocumentData | null> {
   const directLogSnap = await getDb().collection('dailyLogs').doc(dailyLogId).get()
   if (directLogSnap.exists) {
     const data = directLogSnap.data() || {}
@@ -216,7 +217,7 @@ export async function getDailyLog(jobId: string, dailyLogId: string): Promise<an
 /**
  * Get shop order by ID
  */
-export async function getShopOrder(shopOrderId: string): Promise<any> {
+export async function getShopOrder(shopOrderId: string): Promise<DocumentData | null> {
   const orderSnap = await getDb().collection(COLLECTIONS.SHOP_ORDERS).doc(shopOrderId).get()
   if (!orderSnap.exists) return null
   return {

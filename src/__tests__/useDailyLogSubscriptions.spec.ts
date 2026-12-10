@@ -1,3 +1,4 @@
+import type { Unsubscribe } from 'firebase/firestore'
 import { computed, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,11 +13,11 @@ import type {
 } from '@/types/domain'
 
 vi.mock('@/services/dailyLogs', () => ({
-  subscribeDailyLogsForDate: vi.fn(),
+  subscribeDailyLogsForDate: vi.fn<typeof import("@/services/dailyLogs")["subscribeDailyLogsForDate"]>(),
 }))
 
 vi.mock('@/services/jobs', () => ({
-  subscribeGlobalNotificationRecipients: vi.fn(),
+  subscribeGlobalNotificationRecipients: vi.fn<typeof import("@/services/jobs")["subscribeGlobalNotificationRecipients"]>(),
 }))
 
 const subscribeDailyLogsForDateMock = vi.mocked(subscribeDailyLogsForDate)
@@ -110,12 +111,12 @@ describe('useDailyLogSubscriptions', () => {
   beforeEach(() => {
     subscribeDailyLogsForDateMock.mockReset()
     subscribeGlobalNotificationRecipientsMock.mockReset()
-    subscribeDailyLogsForDateMock.mockReturnValue(vi.fn())
-    subscribeGlobalNotificationRecipientsMock.mockReturnValue(vi.fn())
+    subscribeDailyLogsForDateMock.mockReturnValue(vi.fn<Unsubscribe>())
+    subscribeGlobalNotificationRecipientsMock.mockReturnValue(vi.fn<Unsubscribe>())
   })
 
   it('starts and stops the global recipient defaults subscription', () => {
-    const unsubscribe = vi.fn()
+    const unsubscribe = vi.fn<(...args: unknown[]) => unknown>()
     subscribeGlobalNotificationRecipientsMock.mockReturnValueOnce(unsubscribe)
     const { subscriptions } = mountSubscriptions()
 
@@ -167,7 +168,7 @@ describe('useDailyLogSubscriptions', () => {
   })
 
   it('subscribes to the selected job/date and selects the current user draft when selection is missing', () => {
-    const unsubscribe = vi.fn()
+    const unsubscribe = vi.fn<(...args: unknown[]) => unknown>()
     subscribeDailyLogsForDateMock.mockReturnValueOnce(unsubscribe)
     const { selectedLogId, subscriptions } = mountSubscriptions()
     const submittedByOther = makeLog({

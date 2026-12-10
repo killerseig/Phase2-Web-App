@@ -74,34 +74,34 @@ function mountLifecycle(options: {
     options.selectedWeek === undefined ? makeWeek() : options.selectedWeek,
   )
   const calls: string[] = []
-  const disconnectCardMeasurements = vi.fn(() => {
+  const disconnectCardMeasurements = vi.fn<() => void>(() => {
     calls.push('disconnect-measurements')
   })
-  const disposeSaveQueue = vi.fn(() => {
+  const disposeSaveQueue = vi.fn<() => void>(() => {
     calls.push('dispose-save-queue')
   })
-  const startCardsRecordsSubscription = vi.fn(() => {
+  const startCardsRecordsSubscription = vi.fn<() => void>(() => {
     calls.push('start-cards')
   })
-  const startEmployeesSubscription = vi.fn(() => {
+  const startEmployeesSubscription = vi.fn<() => void>(() => {
     calls.push('start-employees')
   })
-  const startWeeksRecordsSubscription = vi.fn(() => {
+  const startWeeksRecordsSubscription = vi.fn<() => void>(() => {
     calls.push('start-weeks')
   })
-  const stopCardsRecordsSubscription = vi.fn(() => {
+  const stopCardsRecordsSubscription = vi.fn<() => void>(() => {
     calls.push('stop-cards')
   })
-  const stopEmployeesSubscription = vi.fn(() => {
+  const stopEmployeesSubscription = vi.fn<() => void>(() => {
     calls.push('stop-employees')
   })
-  const stopRouteJobSubscription = vi.fn(() => {
+  const stopRouteJobSubscription = vi.fn<() => void>(() => {
     calls.push('stop-route-job')
   })
-  const stopWeeksRecordsSubscription = vi.fn(() => {
+  const stopWeeksRecordsSubscription = vi.fn<() => void>(() => {
     calls.push('stop-weeks')
   })
-  const subscribeRouteJob = vi.fn(() => {
+  const subscribeRouteJob = vi.fn<() => void>(() => {
     calls.push('subscribe-route-job')
   })
 

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { hashIntegrationSecret } from './apiScopePolicy'
 const mocks = vi.hoisted(() => ({
-  get: vi.fn(),
-  audit: vi.fn(),
-  transaction: vi.fn(),
-  formRun: vi.fn(),
-  storageFile: vi.fn(),
+  get: vi.fn<(...args: unknown[]) => unknown>(),
+  audit: vi.fn<(...args: unknown[]) => unknown>(),
+  transaction: vi.fn<(...args: unknown[]) => unknown>(),
+  formRun: vi.fn<(...args: unknown[]) => unknown>(),
+  storageFile: vi.fn<(...args: unknown[]) => unknown>(),
 }))
 vi.mock('./runtime', () => ({
   db: {
@@ -23,9 +23,9 @@ import { scopedIntegrationApi } from './integrationApi'
 const secret = 'a'.repeat(43)
 async function invoke(authorization: string, operation = 'forms.draft.create') {
   const response = {
-    set: vi.fn().mockReturnThis(),
-    status: vi.fn().mockReturnThis(),
-    json: vi.fn(),
+    set: vi.fn<(...args: unknown[]) => unknown>().mockReturnThis(),
+    status: vi.fn<(...args: unknown[]) => unknown>().mockReturnThis(),
+    json: vi.fn<(...args: unknown[]) => unknown>(),
   }
   await (scopedIntegrationApi as unknown as (req: unknown, res: unknown) => Promise<void>)(
     {

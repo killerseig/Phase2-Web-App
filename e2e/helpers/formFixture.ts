@@ -238,3 +238,9 @@ export async function fillCommitteeAudit(page: Page) {
     else if (field.required) await input.fill('Synthetic ' + field.label)
   }
 }
+
+export async function openBuilderPanel(page: Page, name: 'Editor' | 'Canvas') {
+  if ((page.viewportSize()?.width ?? 1200) <= 900) {
+    await page.getByRole('navigation', { name: 'Builder panels' }).getByRole('button', { name, exact: true }).click()
+  }
+}

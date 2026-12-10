@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { normalizeFormPhoto, type PhotoNormalizer } from './formPhotoNormalization'
 function adapter(width = 6000, height = 4000) {
-  const close = vi.fn()
-  const decode = vi.fn(async () => ({ width, height, source: {} as CanvasImageSource, close }))
-  const encode = vi.fn(async () => new Blob(['normalized'], { type: 'image/webp' }))
+  const close = vi.fn<() => void>()
+  const decode = vi.fn<PhotoNormalizer['decode']>(async () => ({ width, height, source: {} as CanvasImageSource, close }))
+  const encode = vi.fn<PhotoNormalizer['encode']>(async () => new Blob(['normalized'], { type: 'image/webp' }))
   return { decode, encode, close }
 }
 describe('local phone photo normalization', () => {
@@ -47,8 +47,8 @@ describe('local phone photo normalization', () => {
   })
   it('does not transmit an undecodable file', async () => {
     const normalizer: PhotoNormalizer = {
-      decode: vi.fn().mockRejectedValue(new Error('corrupt')),
-      encode: vi.fn(),
+      decode: vi.fn<PhotoNormalizer['decode']>().mockRejectedValue(new Error('corrupt')),
+      encode: vi.fn<PhotoNormalizer['encode']>(),
     }
     await expect(
       normalizeFormPhoto(new File(['bad'], 'photo.jpg', { type: 'image/jpeg' }), normalizer),

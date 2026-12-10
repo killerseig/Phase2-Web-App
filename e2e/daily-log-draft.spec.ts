@@ -161,11 +161,11 @@ test.describe('daily log draft regressions', () => {
     await page.setViewportSize({ width: 390, height: 640 })
     await gotoPhase2App(page, '/daily-log-gallery/scrollable-gallery-e2e', fixture)
 
-    const galleryPage = page.getByTestId('public-daily-log-gallery')
-    await expect(galleryPage).toBeVisible()
+    const gallery = page.getByTestId('public-daily-log-gallery')
+    await expect(gallery).toBeVisible()
     await expect(page.getByRole('button', { name: 'View progress-12.jpg' })).toBeAttached()
 
-    const scrollMetrics = await galleryPage.evaluate((element) => ({
+    const scrollMetrics = await gallery.evaluate((element) => ({
       clientHeight: element.clientHeight,
       overflowY: getComputedStyle(element).overflowY,
       scrollHeight: element.scrollHeight,
@@ -173,9 +173,9 @@ test.describe('daily log draft regressions', () => {
     expect(scrollMetrics.overflowY).toBe('auto')
     expect(scrollMetrics.scrollHeight).toBeGreaterThan(scrollMetrics.clientHeight)
 
-    await galleryPage.hover({ position: { x: 20, y: 320 } })
+    await gallery.hover({ position: { x: 20, y: 320 } })
     await page.mouse.wheel(0, 1000)
-    await expect.poll(() => galleryPage.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    await expect.poll(() => gallery.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
   })
 
   test('legacy email photo links never render the authenticated daily log workspace', async ({

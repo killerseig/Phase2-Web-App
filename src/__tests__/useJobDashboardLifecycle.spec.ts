@@ -7,8 +7,8 @@ import { useJobDashboardLifecycle } from '@/features/jobs/useJobDashboardLifecyc
 function mountDashboardLifecycle(initialJobId = 'job-100') {
   const calls: string[] = []
   const routeJobId = ref(initialJobId)
-  const subscribeRouteJob = vi.fn(() => calls.push(`subscribe:${routeJobId.value}`))
-  const stopRouteJobSubscription = vi.fn(() => calls.push('stop'))
+  const subscribeRouteJob = vi.fn<() => void>(() => calls.push(`subscribe:${routeJobId.value}`))
+  const stopRouteJobSubscription = vi.fn<() => void>(() => calls.push('stop'))
 
   const Component = defineComponent({
     setup() {

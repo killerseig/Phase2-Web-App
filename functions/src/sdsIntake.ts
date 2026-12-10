@@ -18,6 +18,7 @@ export function importPath(value: unknown): string {
   const path = value.replace(/\\/g, '/')
   if (
     path.startsWith('/') ||
+    // oxlint-disable-next-line no-control-regex -- Reject or strip ASCII controls from untrusted input.
     /[\x00-\x1f:]/.test(path) ||
     path.split('/').some((p) => !p || p === '.' || p === '..')
   )

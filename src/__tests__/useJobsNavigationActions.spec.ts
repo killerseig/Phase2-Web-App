@@ -35,8 +35,8 @@ function mountNavigation(options: {
   const canUseJobSetupEditor = ref(options.canUseJobSetupEditor ?? true)
   const editDrawerOpen = ref(options.editDrawerOpen ?? false)
   const selectedJobId = ref<string | typeof ALL_JOBS_ID | null>(options.selectedJobId ?? null)
-  const resetCreateForm = vi.fn()
-  const push = vi.fn(() => Promise.resolve())
+  const resetCreateForm = vi.fn<() => void>()
+  const push = vi.fn<() => Promise<void>>(() => Promise.resolve())
   const router = { push } as unknown as Router
 
   const actions = useJobsNavigationActions({

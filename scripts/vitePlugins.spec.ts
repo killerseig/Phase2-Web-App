@@ -29,7 +29,7 @@ describe('development website iframe isolation', () => {
     return handler
   }
   it.each(['localhost:5173', '127.0.0.1:5196'])('allows only its local asset origin for %s', host => {
-    const setHeader = vi.fn(), next = vi.fn()
+    const setHeader = vi.fn<(key: string, value: string) => void>(), next = vi.fn<(...args: unknown[]) => unknown>()
     middleware()({ url: '/website-runtime.html?preview=1', headers: { host } }, { setHeader }, next)
     expect(setHeader).toHaveBeenCalledWith('Content-Security-Policy', expect.stringContaining(`script-src 'self' http://${host}`))
     expect(setHeader.mock.calls[0]![1]).toContain("connect-src 'none'")
@@ -37,11 +37,11 @@ describe('development website iframe isolation', () => {
     expect(next).toHaveBeenCalledOnce()
   })
   it('does not trust arbitrary request hosts or alter employee pages', () => {
-    const setHeader = vi.fn()
-    middleware(true)({ url: '/website-runtime.html', headers: { host: 'untrusted.example' } }, { setHeader }, vi.fn())
+    const setHeader = vi.fn<(key: string, value: string) => void>()
+    middleware(true)({ url: '/website-runtime.html', headers: { host: 'untrusted.example' } }, { setHeader }, vi.fn<() => void>())
     expect(setHeader.mock.calls[0]![1]).not.toContain('untrusted.example')
     setHeader.mockClear()
-    middleware()({ url: '/login', headers: { host: 'localhost:5173' } }, { setHeader }, vi.fn())
+    middleware()({ url: '/login', headers: { host: 'localhost:5173' } }, { setHeader }, vi.fn<() => void>())
     expect(setHeader).not.toHaveBeenCalled()
   })
 })

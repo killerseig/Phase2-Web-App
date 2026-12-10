@@ -129,6 +129,7 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
         ? data.name
             .split(/[\\/]/)
             .pop()!
+            // oxlint-disable-next-line no-control-regex -- Reject or strip ASCII controls from untrusted input.
             .replace(/[\x00-\x1f]/g, '')
             .slice(0, 160)
         : 'Uploaded image'

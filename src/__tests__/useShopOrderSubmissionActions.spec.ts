@@ -10,9 +10,9 @@ import {
 import type { ShopOrderItemRecord, ShopOrderRecord } from '@/types/domain'
 
 vi.mock('@/services/shopOrders', () => ({
-  deleteShopOrderRecord: vi.fn(),
-  sendShopOrderSubmissionEmail: vi.fn(),
-  updateShopOrderRecord: vi.fn(),
+  deleteShopOrderRecord: vi.fn<typeof import("@/services/shopOrders")["deleteShopOrderRecord"]>(),
+  sendShopOrderSubmissionEmail: vi.fn<typeof import("@/services/shopOrders")["sendShopOrderSubmissionEmail"]>(),
+  updateShopOrderRecord: vi.fn<typeof import("@/services/shopOrders")["updateShopOrderRecord"]>(),
 }))
 
 const deleteShopOrderRecordMock = vi.mocked(deleteShopOrderRecord)
@@ -68,11 +68,11 @@ function mountSubmissionActions(options: {
   const selectedOrderId = ref<string | null>(selectedOrder.value?.id ?? null)
   const actionErrors: string[] = []
   const actionInfos: string[] = []
-  const clearOrderMetaSaveTimer = vi.fn()
-  const closeDeleteDraftConfirm = vi.fn()
-  const closeSubmitConfirm = vi.fn()
-  const openSubmitConfirm = vi.fn()
-  const requestDeleteDraftOrder = vi.fn()
+  const clearOrderMetaSaveTimer = vi.fn<() => void>()
+  const closeDeleteDraftConfirm = vi.fn<() => void>()
+  const closeSubmitConfirm = vi.fn<() => void>()
+  const openSubmitConfirm = vi.fn<() => void>()
+  const requestDeleteDraftOrder = vi.fn<() => void>()
   const saveOrderMetaImmediately = vi.fn<() => Promise<boolean>>()
     .mockResolvedValue(options.metaSaveResult ?? true)
 

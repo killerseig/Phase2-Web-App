@@ -213,6 +213,7 @@ function link(value: unknown) {
       parsed.protocol === 'https:' &&
       !parsed.username &&
       !parsed.password &&
+      // oxlint-disable-next-line no-control-regex -- Reject or strip ASCII controls from untrusted input.
       !/[\s\u0000-\u001f]/.test(url)
     )
       return parsed.href

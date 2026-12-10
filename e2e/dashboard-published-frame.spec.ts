@@ -60,11 +60,7 @@ for (const scale of ['Fit', '50%'])
     page,
   }) => {
     const api = await setup(page)
-    if (scale === '50%') {
-      await page.getByRole('button', { name: 'Actual size', exact: true }).click()
-      for (let i = 0; i < 5; i++)
-        await page.getByRole('button', { name: 'Zoom out', exact: true }).click()
-    }
+    await setFrameScale(page, scale)
     const alpha = page.locator('[data-widget-id="alpha"]')
     const initialWidget = (await alpha.boundingBox())!
     const initial = (await controls(page).boundingBox())!
@@ -221,7 +217,7 @@ test('legacy frame controls are opt-in; live snap, all edges and cancel leave wi
   await expect(page.getByLabel('Frame X', { exact: true })).toHaveCount(0)
   for (const direction of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
     const label =
-      direction === 'se' ? 'Resize published frame' : `Resize published frame from ${direction}`
+      frameResizeLabel(direction)
     await drag(
       page,
       label,
@@ -276,3 +272,15 @@ test('negative published origins produce intentional margins without moving auth
   expect(widget.y - bounds.y).toBeCloseTo(160, 1)
   await expect(page.locator('.shared-published-bounds')).toHaveCSS('overflow', 'hidden')
 })
+
+async function setFrameScale(page: Page, scale: string) {
+  if (scale === '50%') {
+    await page.getByRole('button', { name: 'Actual size', exact: true }).click()
+    for (let i = 0; i < 5; i++)
+      await page.getByRole('button', { name: 'Zoom out', exact: true }).click()
+  }
+}
+
+function frameResizeLabel(direction: string) {
+  return direction === 'se' ? 'Resize published frame' : `Resize published frame from ${direction}`
+}

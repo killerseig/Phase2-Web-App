@@ -55,7 +55,7 @@ const catalogItems: ShopCatalogItemRecord[] = [
 function mountBrowser(overrides = {}) {
   return mount(ShopOrderCatalogBrowser, {
     props: {
-      addCatalogItem: vi.fn(() => true),
+      addCatalogItem: vi.fn<() => boolean>(() => true),
       catalogItems,
       categories,
       disabled: false,
@@ -113,7 +113,7 @@ describe('ShopOrderCatalogBrowser', () => {
   })
 
   it('adds catalog items with the selected quantity and resets the quantity after success', async () => {
-    const addCatalogItem = vi.fn(() => true)
+    const addCatalogItem = vi.fn<() => boolean>(() => true)
     const wrapper = mountBrowser({
       addCatalogItem,
     })
@@ -128,7 +128,7 @@ describe('ShopOrderCatalogBrowser', () => {
 
   it('disables only the item row being added while the add action is pending', async () => {
     const deferred = createDeferred<boolean>()
-    const addCatalogItem = vi.fn(() => deferred.promise)
+    const addCatalogItem = vi.fn<() => Promise<boolean>>(() => deferred.promise)
     const wrapper = mountBrowser({
       addCatalogItem,
     })

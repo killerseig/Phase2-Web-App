@@ -105,17 +105,17 @@ function mountFilteredWeekSync(options: {
   const cards = ref<TimecardExportArchiveCardRecord[]>(options.cards ?? [])
   const filteredWeeks = ref<TimecardWeekRecord[]>(options.filteredWeeks ?? [makeWeek()])
   const calls: string[] = []
-  const flushPendingSaves = vi.fn(options.flushPendingSaves ?? (async () => {
+  const flushPendingSaves = vi.fn<() => Promise<void>>(options.flushPendingSaves ?? (async () => {
     calls.push('flush-saves')
   }))
-  const hasQueuedWork = vi.fn(options.hasQueuedWork ?? (() => false))
-  const resetCardWorkspaceState = vi.fn(() => {
+  const hasQueuedWork = vi.fn<() => boolean>(options.hasQueuedWork ?? (() => false))
+  const resetCardWorkspaceState = vi.fn<() => void>(() => {
     calls.push('reset-workspace')
   })
-  const resetPageAndSaveMessages = vi.fn(() => {
+  const resetPageAndSaveMessages = vi.fn<() => void>(() => {
     calls.push('reset-messages')
   })
-  const syncCardsForFilteredWeeks = vi.fn(() => {
+  const syncCardsForFilteredWeeks = vi.fn<() => void>(() => {
     calls.push('sync-cards')
   })
   const scope = effectScope()

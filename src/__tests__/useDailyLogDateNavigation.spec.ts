@@ -40,10 +40,10 @@ function mountDateNavigation(options: {
   const selectedLogId = ref<string | null>(
     options.selectedLogId === undefined ? 'daily-log-1' : options.selectedLogId,
   )
-  const resetForm = vi.fn()
-  const stopLogsSubscription = vi.fn()
-  const subscribeLogsForSelectedDate = vi.fn()
-  const subscribeRouteJob = vi.fn()
+  const resetForm = vi.fn<() => void>()
+  const stopLogsSubscription = vi.fn<() => void>()
+  const subscribeLogsForSelectedDate = vi.fn<() => void>()
+  const subscribeRouteJob = vi.fn<() => void>()
 
   let navigation!: ReturnType<typeof useDailyLogDateNavigation>
   activeScope.run(() => {

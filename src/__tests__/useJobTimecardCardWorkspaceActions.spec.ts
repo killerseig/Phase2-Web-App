@@ -52,31 +52,31 @@ function mountWorkspaceActions(options: {
   const saveError = ref(options.saveError ?? '')
   const selectedWeekStartDate = ref(options.selectedWeekStartDate ?? '2026-06-14')
   const calls: string[] = []
-  const clearCardMeasurements = vi.fn(() => {
+  const clearCardMeasurements = vi.fn<() => void>(() => {
     calls.push('clear-measurements')
   })
-  const pruneCardMeasurements = vi.fn((validIds: Set<string>) => {
+  const pruneCardMeasurements = vi.fn<(validIds: Set<string>) => void>((validIds: Set<string>) => {
     calls.push(`prune-measurements:${Array.from(validIds).join(',')}`)
   })
-  const pruneSaveQueueToIds = vi.fn((validIds: Set<string>) => {
+  const pruneSaveQueueToIds = vi.fn<(validIds: Set<string>) => void>((validIds: Set<string>) => {
     calls.push(`prune-save:${Array.from(validIds).join(',')}`)
   })
-  const resetCardSelectionState = vi.fn(() => {
+  const resetCardSelectionState = vi.fn<() => void>(() => {
     calls.push('reset-selection')
   })
-  const resetMessages = vi.fn(() => {
+  const resetMessages = vi.fn<() => void>(() => {
     calls.push('reset-messages')
   })
-  const resetSaveQueueState = vi.fn(() => {
+  const resetSaveQueueState = vi.fn<(options?: { clearQueued?: boolean; clearSavedAt?: boolean; }) => void>(() => {
     calls.push('reset-save')
   })
-  const scheduleCardSave = vi.fn((card: TimecardCardRecord) => {
+  const scheduleCardSave = vi.fn<(card: TimecardCardRecord) => void>((card: TimecardCardRecord) => {
     calls.push(`schedule:${card.id}:${card.totals.hoursTotal}`)
   })
-  const selectCard = vi.fn((cardId: string) => {
+  const selectCard = vi.fn<(cardId: string) => void>((cardId: string) => {
     calls.push(`select:${cardId}`)
   })
-  const syncCardSelectionState = vi.fn((cards: TimecardCardRecord[]) => {
+  const syncCardSelectionState = vi.fn<(cards: TimecardCardRecord[]) => void>((cards: TimecardCardRecord[]) => {
     calls.push(`sync-selection:${cards.map((card) => card.id).join(',')}`)
   })
 
@@ -188,7 +188,7 @@ describe('useJobTimecardCardWorkspaceActions', () => {
         callback(0)
         return 1
       })
-    const scrollIntoView = vi.fn()
+    const scrollIntoView = vi.fn<(...args: unknown[]) => unknown>()
     const cardElement = document.createElement('section')
     cardElement.id = 'timecard-card-card-1'
     Object.defineProperty(cardElement, 'scrollIntoView', {

@@ -21,7 +21,7 @@ describe('AppLoadingButton', () => {
   })
 
   it('renders loading copy, aria-busy, loading class, and disables the button while loading', async () => {
-    const handleClick = vi.fn()
+    const handleClick = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mount(AppLoadingButton, {
       props: {
         label: 'Login',
@@ -70,7 +70,7 @@ describe('AppLoadingButton', () => {
   })
 
   it('supports disabled state, explicit button type, attrs, custom classes, and click passthrough', async () => {
-    const disabledClick = vi.fn()
+    const disabledClick = vi.fn<(...args: unknown[]) => unknown>()
     const disabledWrapper = mount(AppLoadingButton, {
       props: {
         label: 'Create Job',
@@ -97,7 +97,7 @@ describe('AppLoadingButton', () => {
     await disabledButton.trigger('click')
     expect(disabledClick).not.toHaveBeenCalled()
 
-    const enabledClick = vi.fn()
+    const enabledClick = vi.fn<(...args: unknown[]) => unknown>()
     const enabledWrapper = mount(AppLoadingButton, {
       props: {
         label: 'Archive',

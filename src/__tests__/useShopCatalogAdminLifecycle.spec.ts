@@ -6,11 +6,11 @@ import { useShopCatalogAdminLifecycle } from '@/features/shopCatalog/useShopCata
 
 function mountLifecycle() {
   const calls: string[] = []
-  const disposeContextMenu = vi.fn(() => calls.push('disposeContextMenu'))
-  const stopCatalogRecords = vi.fn(() => calls.push('stopCatalogRecords'))
-  const stopTreeListAutoScroll = vi.fn(() => calls.push('stopTreeListAutoScroll'))
-  const subscribeCatalogRecords = vi.fn(() => calls.push('subscribeCatalogRecords'))
-  const syncLayoutMode = vi.fn(() => calls.push('syncLayoutMode'))
+  const disposeContextMenu = vi.fn<() => void>(() => calls.push('disposeContextMenu'))
+  const stopCatalogRecords = vi.fn<() => void>(() => calls.push('stopCatalogRecords'))
+  const stopTreeListAutoScroll = vi.fn<() => void>(() => calls.push('stopTreeListAutoScroll'))
+  const subscribeCatalogRecords = vi.fn<() => void>(() => calls.push('subscribeCatalogRecords'))
+  const syncLayoutMode = vi.fn<() => void>(() => calls.push('syncLayoutMode'))
 
   const Component = defineComponent({
     setup() {

@@ -63,16 +63,16 @@ function mountSelectionSync(options: {
     deliveryDate: '2026-07-16',
   })
 
-  const applySelectedOrderToForm = vi.fn()
-  const clearOrderItemNoteDrafts = vi.fn()
-  const clearOrderMetaSaveTimer = vi.fn()
-  const ensureFreshDraftDeliveryDate = vi.fn(options.ensureFreshDraftDeliveryDate ?? (() => false))
-  const hasSelectedOrderChanged = vi.fn(options.hasSelectedOrderChanged ?? (
+  const applySelectedOrderToForm = vi.fn<(order: ShopOrderRecord | null) => void>()
+  const clearOrderItemNoteDrafts = vi.fn<() => void>()
+  const clearOrderMetaSaveTimer = vi.fn<() => void>()
+  const ensureFreshDraftDeliveryDate = vi.fn<(order: ShopOrderRecord | null) => boolean>(options.ensureFreshDraftDeliveryDate ?? (() => false))
+  const hasSelectedOrderChanged = vi.fn<(order: ShopOrderRecord, previousOrder: ShopOrderRecord | null) => boolean>(options.hasSelectedOrderChanged ?? (
     (order: ShopOrderRecord, previousOrder: ShopOrderRecord | null) => order.id !== previousOrder?.id
   ))
-  const queueOrderMetaSave = vi.fn()
-  const shouldHydrateSelectedOrder = vi.fn(options.shouldHydrateSelectedOrder ?? (() => true))
-  const syncOrderItemNoteDrafts = vi.fn()
+  const queueOrderMetaSave = vi.fn<() => void>()
+  const shouldHydrateSelectedOrder = vi.fn<(order: ShopOrderRecord, previousOrder: ShopOrderRecord | null) => boolean>(options.shouldHydrateSelectedOrder ?? (() => true))
+  const syncOrderItemNoteDrafts = vi.fn<(order: ShopOrderRecord | null, force?: boolean) => void>()
   let selectOrder: (orderId: string) => void = () => {}
 
   activeScope.run(() => {

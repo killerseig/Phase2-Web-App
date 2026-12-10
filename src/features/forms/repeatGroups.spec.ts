@@ -58,7 +58,7 @@ describe('repeated form sites', () => {
         },
         true,
       ),
-    ).toThrow()
+    ).toThrow('Site: use the permitted number of groups.')
     expect(() =>
       validateFormAnswers(
         definition,

@@ -8,9 +8,9 @@ import { createEmptyWorkbookLine } from '@/features/timecards/workbook'
 import type { TimecardCardRecord, TimecardWeekRecord, TimecardWorkbookLineRecord } from '@/types/domain'
 
 vi.mock('@/services/timecards', () => ({
-  deleteTimecardCard: vi.fn(),
-  submitTimecardWeek: vi.fn(),
-  updateTimecardCard: vi.fn(),
+  deleteTimecardCard: vi.fn<typeof import("@/services/timecards")["deleteTimecardCard"]>(),
+  submitTimecardWeek: vi.fn<typeof import("@/services/timecards")["submitTimecardWeek"]>(),
+  updateTimecardCard: vi.fn<typeof import("@/services/timecards")["updateTimecardCard"]>(),
 }))
 
 const deleteTimecardCardMock = vi.mocked(deleteTimecardCard)
@@ -99,26 +99,26 @@ function mountCardActions(options: {
   const sortMode = ref<JobTimecardSortMode>(options.sortMode ?? 'name')
   const timecardConfirmAction = ref<JobTimecardConfirmAction | null>(null)
   const calls: string[] = []
-  const closeTimecardConfirm = vi.fn(() => {
+  const closeTimecardConfirm = vi.fn<() => void>(() => {
     calls.push('close-confirm')
   })
-  const flushPendingSaves = vi.fn(async () => {
+  const flushPendingSaves = vi.fn<() => Promise<void>>(async () => {
     calls.push('flush')
   })
-  const resetPageAndSaveMessages = vi.fn(() => {
+  const resetPageAndSaveMessages = vi.fn<() => void>(() => {
     calls.push('reset')
   })
-  const revealCard = vi.fn((cardId: string) => {
+  const revealCard = vi.fn<(cardId: string) => void>((cardId: string) => {
     calls.push(`reveal:${cardId}`)
   })
-  const selectCard = vi.fn((cardId: string) => {
+  const selectCard = vi.fn<(cardId: string) => void>((cardId: string) => {
     calls.push(`select:${cardId}`)
   })
-  const setPageError = vi.fn()
-  const setPageErrorMessage = vi.fn((message: string) => {
+  const setPageError = vi.fn<(error: unknown, fallback: string) => void>()
+  const setPageErrorMessage = vi.fn<(message: string) => void>((message: string) => {
     calls.push(`error:${message}`)
   })
-  const setPageInfo = vi.fn()
+  const setPageInfo = vi.fn<(message: string) => void>()
 
   const actions = useJobTimecardCardActions({
     actionLoading,

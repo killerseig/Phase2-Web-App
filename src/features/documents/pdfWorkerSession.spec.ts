@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-const fake = vi.hoisted(() => ({ workers: [] as { promise: Promise<void>; destroy: ReturnType<typeof vi.fn> }[], tasks: [] as { destroy: ReturnType<typeof vi.fn> }[], getDocument: vi.fn() }))
+const fake = vi.hoisted(() => ({ workers: [] as { promise: Promise<void>; destroy: ReturnType<typeof vi.fn> }[], tasks: [] as { destroy: ReturnType<typeof vi.fn> }[], getDocument: vi.fn<(options: { url: string; worker: unknown }) => unknown>() }))
 vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: {},
   PDFWorker: class {
     promise = Promise.resolve()
-    destroy = vi.fn()
+    destroy = vi.fn<(...args: unknown[]) => unknown>()
     constructor() { fake.workers.push(this) }
   },
   getDocument: fake.getDocument,
@@ -15,7 +15,7 @@ describe('explorer-owned PDF worker', () => {
   beforeEach(() => {
     fake.workers.length = 0; fake.tasks.length = 0; fake.getDocument.mockReset()
     fake.getDocument.mockImplementation(() => {
-      const task = { destroy: vi.fn().mockResolvedValue(undefined) }
+      const task = { destroy: vi.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined) }
       fake.tasks.push(task)
       return task
     })

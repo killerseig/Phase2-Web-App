@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  file: vi.fn(),
+  file: vi.fn<(path: string) => unknown>(),
 }))
 
 vi.mock('../../functions/src/runtime', () => ({
@@ -65,13 +65,13 @@ describe('Daily Log inline email photos', () => {
       '<svg width="40" height="30" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="30" fill="blue"/></svg>',
     )
     mocks.file.mockImplementation((path: string) => ({
-      getMetadata: vi.fn(async () => {
+      getMetadata: vi.fn<() => Promise<{ size: string; }[]>>(async () => {
         if (path.includes('/thumbnails/')) {
           throw Object.assign(new Error('missing'), { code: 404 })
         }
         return [{ size: String(source.length) }]
       }),
-      download: vi.fn(async () => [source]),
+      download: vi.fn<() => Promise<Buffer<ArrayBuffer>[]>>(async () => [source]),
     }))
 
     const result = await prepareDailyLogInlinePhotos('daily-log-1', {
@@ -105,8 +105,8 @@ describe('Daily Log inline email photos', () => {
       'daily-log-1',
       { payload: { attachments } },
       {
-        downloadObject: vi.fn(async () => Buffer.from('source')),
-        createBoundedJpeg: vi.fn(async (_source, maxBytes) =>
+        downloadObject: vi.fn<(path: string, maxBytes: number) => Promise<Buffer>>(async () => Buffer.from('source')),
+        createBoundedJpeg: vi.fn<(source: Buffer, maxBytes: number) => Promise<Buffer | null>>(async (_source, maxBytes) =>
           maxBytes >= fixedSize ? Buffer.alloc(fixedSize) : null,
         ),
       },

@@ -1,3 +1,4 @@
+import type { Unsubscribe } from 'firebase/firestore'
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,11 +8,11 @@ import { subscribeAssignableUsers } from '@/services/users'
 import type { GlobalNotificationRecipients, UserProfile } from '@/types/domain'
 
 vi.mock('@/services/jobs', () => ({
-  subscribeGlobalNotificationRecipients: vi.fn(),
+  subscribeGlobalNotificationRecipients: vi.fn<typeof import("@/services/jobs")["subscribeGlobalNotificationRecipients"]>(),
 }))
 
 vi.mock('@/services/users', () => ({
-  subscribeAssignableUsers: vi.fn(),
+  subscribeAssignableUsers: vi.fn<typeof import("@/services/users")["subscribeAssignableUsers"]>(),
 }))
 
 const subscribeGlobalNotificationRecipientsMock = vi.mocked(subscribeGlobalNotificationRecipients)
@@ -86,7 +87,7 @@ describe('useJobsAdminSubscriptions', () => {
   })
 
   it('can load assignable users without loading all-jobs recipient defaults', () => {
-    const stopUsers = vi.fn()
+    const stopUsers = vi.fn<(...args: unknown[]) => unknown>()
     subscribeAssignableUsersMock.mockReturnValue(stopUsers)
     const { subscriptions } = mountAdminSubscriptions({
       canLoadAssignableUsers: true,
@@ -100,8 +101,8 @@ describe('useJobsAdminSubscriptions', () => {
   })
 
   it('starts user and all-jobs recipient listeners for full job managers and accepts updates', () => {
-    const stopUsers = vi.fn()
-    const stopRecipients = vi.fn()
+    const stopUsers = vi.fn<(...args: unknown[]) => unknown>()
+    const stopRecipients = vi.fn<(...args: unknown[]) => unknown>()
     let emitUsers: (users: UserProfile[]) => void = () => {}
     let emitRecipients: (recipients: GlobalNotificationRecipients) => void = () => {}
     subscribeAssignableUsersMock.mockImplementation((next) => {
@@ -142,10 +143,10 @@ describe('useJobsAdminSubscriptions', () => {
   })
 
   it('stops active listeners and replaces them cleanly on restart', () => {
-    const firstStopUsers = vi.fn()
-    const secondStopUsers = vi.fn()
-    const firstStopRecipients = vi.fn()
-    const secondStopRecipients = vi.fn()
+    const firstStopUsers = vi.fn<(...args: unknown[]) => unknown>()
+    const secondStopUsers = vi.fn<(...args: unknown[]) => unknown>()
+    const firstStopRecipients = vi.fn<(...args: unknown[]) => unknown>()
+    const secondStopRecipients = vi.fn<(...args: unknown[]) => unknown>()
     subscribeAssignableUsersMock
       .mockReturnValueOnce(firstStopUsers)
       .mockReturnValueOnce(secondStopUsers)
@@ -176,11 +177,11 @@ describe('useJobsAdminSubscriptions', () => {
     let emitRecipientError: (error: unknown) => void = () => {}
     subscribeAssignableUsersMock.mockImplementation((_next, error) => {
       emitUserError = error ?? (() => {})
-      return vi.fn()
+      return vi.fn<Unsubscribe>()
     })
     subscribeGlobalNotificationRecipientsMock.mockImplementation((_next, error) => {
       emitRecipientError = error ?? (() => {})
-      return vi.fn()
+      return vi.fn<Unsubscribe>()
     })
     const { detailErrors, subscriptions } = mountAdminSubscriptions()
 

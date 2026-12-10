@@ -12,10 +12,10 @@ import {
 import type { JobRecord } from '@/types/domain'
 
 vi.mock('@/services/jobs', () => ({
-  createJobRecord: vi.fn(),
-  deleteJobRecord: vi.fn(),
-  setJobActive: vi.fn(),
-  updateJobRecord: vi.fn(),
+  createJobRecord: vi.fn<typeof import("@/services/jobs")["createJobRecord"]>(),
+  deleteJobRecord: vi.fn<typeof import("@/services/jobs")["deleteJobRecord"]>(),
+  setJobActive: vi.fn<typeof import("@/services/jobs")["setJobActive"]>(),
+  updateJobRecord: vi.fn<typeof import("@/services/jobs")["updateJobRecord"]>(),
 }))
 
 const createJobRecordMock = vi.mocked(createJobRecord)
@@ -60,10 +60,10 @@ function mountCrudActions(options: {
   const createForm = createEmptyJobFormState()
   const createNotificationRecipients = createEmptyNotificationRecipients()
   const detailNotificationRecipients = createEmptyNotificationRecipients()
-  const closeArchiveConfirm = vi.fn()
-  const closeDeleteConfirm = vi.fn()
-  const resetCreateMessages = vi.fn()
-  const resetDetailMessages = vi.fn()
+  const closeArchiveConfirm = vi.fn<() => void>()
+  const closeDeleteConfirm = vi.fn<() => void>()
+  const resetCreateMessages = vi.fn<() => void>()
+  const resetDetailMessages = vi.fn<() => void>()
   const createErrorMessages: string[] = []
   const createErrors: Array<{ error: unknown; fallbackMessage: string }> = []
   const createInfos: string[] = []

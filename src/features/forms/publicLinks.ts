@@ -8,7 +8,7 @@ export function configuredFormSiteUrl(siteUrl?: string, projectId?: string): str
     const url = new URL(configured)
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
       url.hostname === 'localhost' || url.hostname.endsWith('.localhost') ||
-      url.hostname === '[::1]' || /^127\./.test(url.hostname)) return
+      url.hostname === '[::1]' || url.hostname.startsWith('127.')) return
     return url.href.replace(/\/$/, '')
   } catch { return }
 }

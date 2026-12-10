@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -24,7 +25,7 @@ export function publicSnapshotJson(site: WebsiteSite, version: string) {
 export async function generatePublicPages(site: WebsiteSite, revision: number, renderer?: (site: WebsiteSite, slug: string, version: string) => Promise<string>, existingVersion?: string): Promise<PublishedRepresentation> {
   assertPublic(site)
   const version = existingVersion || publicVersion(site, revision)
-  const render = renderer || (require('../generated/publicWebsiteRenderer.cjs') as { renderPublicPage: NonNullable<typeof renderer> }).renderPublicPage
+  const render = renderer || (createRequire(__filename)('../generated/publicWebsiteRenderer.cjs') as { renderPublicPage: NonNullable<typeof renderer> }).renderPublicPage
   const pages: Record<string, string> = {}
   for (const page of site.pages) {
     const html = await render(site, page.slug, version)

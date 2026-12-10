@@ -12,7 +12,7 @@ beforeAll(async () => {
     auth: {},
     db: {},
     storageBucket: {
-      file: vi.fn(),
+      file: vi.fn<(...args: unknown[]) => unknown>(),
     },
   }))
 
@@ -33,7 +33,7 @@ function makeWeekRef() {
   return {
     update: vi.fn<(payload: unknown) => Promise<void>>().mockResolvedValue(undefined),
     collection: vi.fn<() => string>().mockReturnValue('cards'),
-    firestore: { runTransaction: vi.fn() },
+    firestore: { runTransaction: vi.fn<(callback: (tx: { get(ref: unknown): Promise<unknown>; update(ref: unknown, value: unknown): Promise<void> }) => Promise<unknown>) => Promise<unknown>>() },
   }
 }
 
@@ -51,25 +51,25 @@ function makeSubmitDeps(overrides: Record<string, unknown> = {}) {
   }
 
   const deps = {
-    getWeekDoc: vi.fn(async () => ({
+    getWeekDoc: vi.fn<() => Promise<unknown>>(async () => ({
       weekRef,
       week,
       jobId: 'job-1',
     })),
-    getAuthorizedUser: vi.fn(async () => ownerForeman),
-    getJobDetails: vi.fn(async () => ({
+    getAuthorizedUser: vi.fn<() => Promise<{ uid: string; email: string; role: string; active: boolean; displayName: string; assignedJobIds: string[]; }>>(async () => ownerForeman),
+    getJobDetails: vi.fn<() => Promise<{ assignedForemanIds: string[]; name: string; number: string; }>>(async () => ({
       assignedForemanIds: ['foreman-1'],
       name: 'Lucky 3 Ranch',
       number: '5229',
     })),
-    listWeekCards: vi.fn(async () => []),
+    listWeekCards: vi.fn<() => Promise<never[]>>(async () => []),
     submissionFields: {},
-    sendSubmittedWeekEmail: vi.fn(async () => ({
+    sendSubmittedWeekEmail: vi.fn<() => Promise<{ success: boolean; emailSent: boolean; emailMessage: string; }>>(async () => ({
       success: true,
       emailSent: true,
       emailMessage: 'Week submitted and emailed to 1 recipient.',
     })),
-    buildSubmittedEmailStatusUpdate: vi.fn((result: Record<string, unknown>) => ({
+    buildSubmittedEmailStatusUpdate: vi.fn<(result: Record<string, unknown>) => { submittedEmailStatus: Record<string, unknown>; }>((result: Record<string, unknown>) => ({
       submittedEmailStatus: result,
     })),
     ...overrides,
@@ -147,7 +147,7 @@ describe('timecard week submit handler', () => {
 
   it('records skipped email status when notification sending returns a non-sent result', async () => {
     const { deps, weekRef } = makeSubmitDeps({
-      sendSubmittedWeekEmail: vi.fn(async () => ({
+      sendSubmittedWeekEmail: vi.fn<() => Promise<{ success: boolean; emailSent: boolean; emailMessage: string; }>>(async () => ({
         success: true,
         emailSent: false,
         emailMessage: 'Week submitted. Notification email is disabled in system settings.',
@@ -212,7 +212,7 @@ describe('timecard week submit handler', () => {
 
   it('allows assigned foremen to submit shared job weeks owned by another foreman', async () => {
     const { deps, weekRef } = makeSubmitDeps({
-      getWeekDoc: vi.fn(async () => ({
+      getWeekDoc: vi.fn<() => Promise<unknown>>(async () => ({
         weekRef,
         week: {
           ownerForemanUserId: 'other-foreman',
@@ -240,16 +240,16 @@ describe('timecard week submit handler', () => {
 
   it('denies unassigned users before claiming email operations', async () => {
     const { deps, weekRef } = makeSubmitDeps({
-      getAuthorizedUser: vi.fn(async () => ({
+      getAuthorizedUser: vi.fn<() => Promise<{ assignedJobIds: never[]; uid: string; email: string; role: string; active: boolean; displayName: string; }>>(async () => ({
         ...ownerForeman,
         assignedJobIds: [],
       })),
-      getJobDetails: vi.fn(async () => ({
+      getJobDetails: vi.fn<() => Promise<{ assignedForemanIds: string[]; name: string; number: string; }>>(async () => ({
         assignedForemanIds: ['other-foreman'],
         name: 'Lucky 3 Ranch',
         number: '5229',
       })),
-      getWeekDoc: vi.fn(async () => ({
+      getWeekDoc: vi.fn<() => Promise<unknown>>(async () => ({
         weekRef,
         week: {
           ownerForemanUserId: 'other-foreman',
@@ -273,7 +273,7 @@ describe('timecard week submit handler', () => {
 
   it('rejects lines with daily hours when Job #, Area, or Acct is blank', async () => {
     const { deps, weekRef } = makeSubmitDeps({
-      listWeekCards: vi.fn(async () => [{
+      listWeekCards: vi.fn<() => Promise<{ id: string; fullName: string; lines: { jobNumber: string; subsectionArea: string; account: string; offHours: number; days: { hours: number; }[]; }[]; }[]>>(async () => [{
         id: 'card-1',
         fullName: 'Rosa Toruno Castellon',
         lines: [{
@@ -310,7 +310,7 @@ describe('timecard week submit handler', () => {
 
   it('treats OFF hours as hours and allows blank rows without hours', async () => {
     const invalidOffHours = makeSubmitDeps({
-      listWeekCards: vi.fn(async () => [{
+      listWeekCards: vi.fn<() => Promise<{ id: string; employeeNumber: string; lines: { jobNumber: string; subsectionArea: string; account: string; offHours: number; days: never[]; }[]; }[]>>(async () => [{
         id: 'card-off',
         employeeNumber: '20090',
         lines: [
@@ -331,7 +331,7 @@ describe('timecard week submit handler', () => {
     })
 
     const complete = makeSubmitDeps({
-      listWeekCards: vi.fn(async () => [{
+      listWeekCards: vi.fn<() => Promise<{ id: string; fullName: string; lines: { jobNumber: string; subsectionArea: string; account: string; offHours: number; days: never[]; }[]; }[]>>(async () => [{
         id: 'card-complete',
         fullName: 'Rosa Toruno Castellon',
         lines: [
@@ -352,7 +352,7 @@ describe('timecard week submit handler', () => {
 
   it('keeps the week submitted and records a failure result when notification sending fails', async () => {
     const { deps, weekRef } = makeSubmitDeps({
-      sendSubmittedWeekEmail: vi.fn(async () => {
+      sendSubmittedWeekEmail: vi.fn<() => Promise<never>>(async () => {
         throw new Error('SMTP offline')
       }),
     })

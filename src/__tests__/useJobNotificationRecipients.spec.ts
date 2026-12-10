@@ -21,8 +21,8 @@ import type {
 } from '@/types/domain'
 
 vi.mock('@/services/jobs', () => ({
-  updateGlobalNotificationRecipients: vi.fn(),
-  updateJobNotificationRecipients: vi.fn(),
+  updateGlobalNotificationRecipients: vi.fn<typeof import("@/services/jobs")["updateGlobalNotificationRecipients"]>(),
+  updateJobNotificationRecipients: vi.fn<typeof import("@/services/jobs")["updateJobNotificationRecipients"]>(),
 }))
 
 const updateGlobalNotificationRecipientsMock = vi.mocked(updateGlobalNotificationRecipients)

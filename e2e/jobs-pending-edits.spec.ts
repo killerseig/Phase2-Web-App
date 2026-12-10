@@ -7,9 +7,12 @@ for (const action of ['switch', 'close', 'leave'] as const) test(`pending job ed
   fixture.delays = { jobUpdateMs: 500 }
   await gotoPhase2App(page, '/jobs?jobAction=edit&jobId=job-1', fixture)
   await page.getByLabel('Job Name', { exact: true }).fill('Pending job change')
-  if (action === 'switch') await page.getByTestId('job-card-2B').click()
-  else if (action === 'close') await page.getByTestId('jobs-edit-mode').click()
-  else await page.getByRole('link', { name: 'Employees', exact: true }).click()
+  const destinations = {
+    switch: page.getByTestId('job-card-2B'),
+    close: page.getByTestId('jobs-edit-mode'),
+    leave: page.getByRole('link', { name: 'Employees', exact: true }),
+  }
+  await destinations[action].click()
   await expect.poll(() => page.evaluate(() => window.__PHASE2_E2E_STATE__?.jobs?.find(job => job.id === 'job-1')?.name)).toBe('Pending job change')
   expect(await page.evaluate(() => window.__PHASE2_E2E_STATE__?.jobs?.find(job => job.id === 'job-2')?.name)).toBe(fixture.jobs[1]!.name)
 })

@@ -40,7 +40,7 @@ describe('read-only dashboard widgets', () => {
   })
 
   it('copies only the currently selected address and clears status when access is revoked', async () => {
-    const writeText=vi.fn().mockResolvedValue(undefined)
+    const writeText=vi.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined)
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText}})
     const wrapper=mount(DashboardJobInformation,{props:{job:null,jobs:[job],editing:false,jobScope:false}})
     expect(wrapper.find('button').exists()).toBe(false)
@@ -55,7 +55,7 @@ describe('read-only dashboard widgets', () => {
     wrapper.unmount()
   })
   it('offers manual copying when clipboard access fails', async () => {
-    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:vi.fn().mockRejectedValue(Error('Denied'))}})
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:vi.fn<(...args: unknown[]) => Promise<unknown>>().mockRejectedValue(Error('Denied'))}})
     const wrapper=mount(DashboardJobInformation,{props:{job:{...job,code:'12',gc:'Builder',jobAddress:'123 Main St\nSuite 2',startDate:'2026-11-01',finishDate:''},jobs:[],editing:false,jobScope:true}})
     await wrapper.get('button').trigger('click')
     await flushPromises()

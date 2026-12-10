@@ -120,6 +120,7 @@ export function entriesCsv(records: FormRecord[]): Buffer {
 }
 const xml = (value: string) =>
   value
+    // oxlint-disable-next-line no-control-regex -- Reject or strip ASCII controls from untrusted input.
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

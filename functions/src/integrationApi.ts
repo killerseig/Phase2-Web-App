@@ -142,7 +142,7 @@ export const scopedIntegrationApi = onRequest(
         })
       })
       res.json(result)
-    } catch (error) {
+    } catch {
       const existing = await requestRef.get()
       if (
         accepted &&
@@ -246,6 +246,7 @@ async function applyIntegrationOperation(
       request.payload.originalName ?? 'uploaded.pdf',
       'Original filename',
       180,
+    // oxlint-disable-next-line no-control-regex -- Reject or strip ASCII controls from untrusted input.
     ).replace(/[\\/\x00-\x1f]/g, '_')
     await storageBucket.file(`sds-uploads/${actorUid}/${uploadId}.pdf`).save(bytes, {
       resumable: false,

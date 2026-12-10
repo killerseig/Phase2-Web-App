@@ -47,20 +47,21 @@ for (const scope of [
   { name: 'role', key: 'role-admin', url: '/dashboards/role-home' },
   { name: 'job', key: 'all-jobs', url: '/dashboards/job-home/job-1' },
 ]) {
+  const entries = structuredClone(widgets)
+  if (scope.name !== 'personal')
+    entries.push({
+      id: 'required',
+      type: scope.name === 'job' ? 'workflows' : 'jobs',
+      title: 'Required tools',
+      text: '',
+      span: 12,
+      placement: { x: 0, y: 30, w: 24, h: 8 },
+    })
+
   test(`${scope.name} saves linked grid, major accents and starting view with free camera panning`, async ({
     page,
   }) => {
     const api = await mockDashboard(page)
-    const entries = structuredClone(widgets)
-    if (scope.name !== 'personal')
-      entries.push({
-        id: 'required',
-        type: scope.name === 'job' ? 'workflows' : 'jobs',
-        title: 'Required tools',
-        text: '',
-        span: 12,
-        placement: { x: 0, y: 30, w: 24, h: 8 },
-      })
     api.layouts.set(scope.key, { version: 1, widgets: entries })
     await page.setViewportSize({ width: 1600, height: 1000 })
     await gotoPhase2App(page, scope.url, createJobsFixture())

@@ -67,9 +67,9 @@ describe('local Form Builder foundation', () => {
     })
     expect(() => validateFormAnswers(choices, {}, true)).toThrow('Confirm is required')
     for (const value of ['false', 0, null, []])
-      expect(() => validateFormAnswers(choices, { check: value }, false)).toThrow()
+      expect(() => validateFormAnswers(choices, { check: value }, false)).toThrow('Confirm: use a checked or unchecked value.')
     for (const value of ['Area 0', ['Area 0', 'Area 0'], ['unknown'], [false], null])
-      expect(() => validateFormAnswers(choices, { multi: value }, false)).toThrow()
+      expect(() => validateFormAnswers(choices, { multi: value }, false)).toThrow('Areas: choose different listed options.')
     expect(() => validateFormAnswers(choices, { check: true, radio: '', multi: [] }, true)).toThrow(
       'Radio is required',
     )
@@ -107,10 +107,10 @@ describe('local Form Builder foundation', () => {
         ...choices,
         fields: [{ ...choices.fields[2]!, options: ['same', 'same'] }],
       }),
-    ).toThrow()
+    ).toThrow('Choice fields need 2–30 different options.')
     expect(() =>
       validateFormDefinition({ ...choices, fields: [{ ...choices.fields[3]!, options: ['one'] }] }),
-    ).toThrow()
+    ).toThrow('Choice fields need 2–30 different options.')
   })
   it('retains immutable versions and archives versioned templates instead of deleting', () => {
     const original = committeeAudit()
@@ -155,7 +155,7 @@ describe('local Form Builder foundation', () => {
     const template = committeeAudit()
     template.recipients = ['bad address']
     expect(definitionErrors(template)).toContain('Use up to 20 valid recipient email addresses.')
-    expect(() => keepVersion(template)).toThrow()
+    expect(() => keepVersion(template)).toThrow('Use up to 20 valid recipient email addresses.')
     expect(template.versions).toEqual([])
     template.recipients = ['dan@example.com']
     expect(definitionErrors(template)).toEqual([])
@@ -181,7 +181,7 @@ describe('local Form Builder foundation', () => {
       ['phone', 'call-me'],
       ['time', '25:00'],
     ])
-      expect(() => validateFormAnswers(definition, { ...answers, [id!]: value }, false)).toThrow()
+      expect(() => validateFormAnswers(definition, { ...answers, [id!]: value }, false)).toThrow(/(?:email: enter a valid email address\.|phone: enter a phone number with 7-15 digits\.|time: enter a valid time in HH:mm format\.)/)
     expect(() => validateFormAnswers(definition, { ...answers, email: '' }, true)).toThrow(
       'email is required',
     )

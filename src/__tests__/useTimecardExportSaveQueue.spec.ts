@@ -9,7 +9,7 @@ import { createWorkbookLines } from '@/features/timecards/workbook'
 import { updateTimecardCard } from '@/services/timecards'
 
 vi.mock('@/services/timecards', () => ({
-  updateTimecardCard: vi.fn(),
+  updateTimecardCard: vi.fn<typeof import("@/services/timecards")["updateTimecardCard"]>(),
 }))
 
 const updateTimecardCardMock = vi.mocked(updateTimecardCard)

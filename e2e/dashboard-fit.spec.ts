@@ -125,21 +125,7 @@ for (const scope of [
   }) => {
     await page.setViewportSize({ width: 1600, height: 1000 })
     const api = await mockDashboard(page)
-    const widgets = [
-      ...entries,
-      ...(scope.required
-        ? [
-            {
-              id: 'tools',
-              type: scope.required,
-              title: 'Required',
-              text: '',
-              span: 12 as const,
-              placement: { x: 0, y: 35, w: 24, h: 8 },
-            },
-          ]
-        : []),
-    ]
+    const widgets = widgetsForFrame(scope.required)
     const saved = { version: 1, widgets: structuredClone(widgets), viewport: display() }
     api.layouts.set(scope.key, structuredClone(saved))
     await gotoPhase2App(page, scope.url, createJobsFixture())
@@ -253,3 +239,21 @@ test('fit is one-shot across viewport resize and uses fresh geometry after devic
   await expect(page.getByRole('button', { name: 'Save template', exact: true })).toBeDisabled()
   await page.screenshot({ path: 'test-results/dashboard-fit-tablet.png' })
 })
+
+function widgetsForFrame(required: 'jobs' | 'workflows' | undefined) {
+  return [
+    ...entries,
+    ...(required
+      ? [
+          {
+            id: 'tools',
+            type: required,
+            title: 'Required',
+            text: '',
+            span: 12 as const,
+            placement: { x: 0, y: 35, w: 24, h: 8 },
+          },
+        ]
+      : []),
+  ]
+}

@@ -16,7 +16,7 @@ function stop(message, method, host, requestPath) {
 Client.prototype.request = function(options) {
   const method = String(options.method || 'GET').toUpperCase(), requestPath = '/' + String(options.path || '').split('?')[0].replace(/^\/+/, ''), host = String(this.opts?.urlPrefix || '')
   if (method === 'POST' && /:testIamPermissions$|:getIamPolicy$/.test(requestPath)) return originalRequest.call(this, options)
-  if (method === 'POST' && /:generateServiceIdentity$/.test(requestPath)) {
+  if (method === 'POST' && requestPath.endsWith(':generateServiceIdentity')) {
     const service = requestPath.match(/services\/([^/:]+):generateServiceIdentity$/)?.[1]
     const existing = before.existingServiceAgents?.[service]
     if (!existing || !requestPath.includes('projects/792793988588/')) stop('Existing service identity is unverified', method, host, requestPath)
@@ -40,7 +40,7 @@ Client.prototype.request = function(options) {
     if (/secretmanager|firestore|iam.googleapis.com|serviceusage.googleapis.com/.test(host)) stop('Data, secrets, and permissions are outside this release', method, host, requestPath)
     if (host.includes('cloudfunctions.googleapis.com')) {
       if (hosting || method === 'DELETE') stop('Unselected function mutation', method, host, requestPath)
-      if (['PATCH','PUT'].includes(method) || (method === 'POST' && /\/functions$/.test(requestPath))) {
+      if (['PATCH','PUT'].includes(method) || (method === 'POST' && requestPath.endsWith('/functions'))) {
         const name = requestPath.match(/\/functions\/([^/:]+)$/)?.[1] || options.queryParams?.functionId || options.body?.name?.split('/').at(-1)
         const prior = before.functions.find(f => f.name.endsWith('/'+name))
         if (!selected.includes(name) || requestPath !== '/projects/'+project+'/locations/us-central1/functions/'+name || !prior) stop('Only the three existing website services are approved', method, host, requestPath)

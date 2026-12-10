@@ -7,7 +7,7 @@ describe('private personal tasks contract', () => {
     expect(sharedWidgetTypes('personal')).toContain('tasks')
     for (const scope of ['role', 'job'] as const) {
       expect(sharedWidgetTypes(scope)).not.toContain('tasks')
-      expect(() => validateSharedWidgets([...defaultSharedWidgets(scope), { id: 'tasks', type: 'tasks', span: 6, title: '', text: '' }], scope)).toThrow()
+      expect(() => validateSharedWidgets([...defaultSharedWidgets(scope), { id: 'tasks', type: 'tasks', span: 6, title: '', text: '' }], scope)).toThrow('Invalid dashboard widget.')
     }
   })
   it('trims titles and preserves order/completion without changing input', () => {
@@ -16,6 +16,6 @@ describe('private personal tasks contract', () => {
     expect(validatePersonalTasks([])).toEqual([])
   })
   it.each([null, {}, [task, task], [{ ...task, done: 'true' }], [{ ...task, title: ' ' }], [{ ...task, title: 'x'.repeat(201) }], [{ ...task, ownerId: 'someone' }], [{ ...task, id: '../other' }], Array.from({length: 101}, (_, i) => ({...task, id: String(i)}))])('rejects malformed or unbounded input %#', value => {
-    expect(() => validatePersonalTasks(value)).toThrow()
+    expect(() => validatePersonalTasks(value)).toThrow('Use a')
   })
 })

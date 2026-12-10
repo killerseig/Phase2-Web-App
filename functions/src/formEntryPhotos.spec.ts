@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import sharp from 'sharp'
 import type { FormRecord } from './formModel'
-const storage = vi.hoisted(() => ({ asset: vi.fn(), file: vi.fn() }))
+const storage = vi.hoisted(() => ({ asset: vi.fn<(...args: unknown[]) => unknown>(), file: vi.fn<(...args: unknown[]) => unknown>() }))
 vi.mock('./runtime', () => ({ db: { doc: (path: string) => ({ get: () => storage.asset(path) }) }, storageBucket: { file: (path: string) => storage.file(path) } }))
 import { entryPdfPhotos } from './formEntryPhotos'
 function record(count: number): FormRecord {

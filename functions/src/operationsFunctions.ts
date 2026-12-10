@@ -1,3 +1,4 @@
+import type { DocumentData } from 'firebase-admin/firestore'
 import { queuedFieldEmailStatus } from './fieldSubmissionQueue'
 import { FieldValue, type DocumentReference } from 'firebase-admin/firestore'
 import PDFDocument from 'pdfkit'
@@ -25,7 +26,7 @@ import {
 import {
   buildSubmittedEmailOperationId,
   buildSubmittedEmailStatusUpdate,
-  isSubmittedEmailOperationAlreadySent,
+
   type SubmittedEmailStatusResult,
 } from './emailStatus'
 import {
@@ -48,7 +49,7 @@ const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
 
 const DEFAULT_PRODUCTION_BURDEN = 0.33
 
-function normalizeRecipients(...groups: any[]): string[] {
+function normalizeRecipients(...groups: unknown[]): string[] {
   const merged = groups.flatMap((group) => (Array.isArray(group) ? group : []))
   const cleaned = merged
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
@@ -56,7 +57,7 @@ function normalizeRecipients(...groups: any[]): string[] {
   return Array.from(new Set(cleaned))
 }
 
-async function getShopOrderCostCodesByCatalogItemId(items: any[]): Promise<Record<string, string>> {
+async function getShopOrderCostCodesByCatalogItemId(items: DocumentData[]): Promise<Record<string, string>> {
   const catalogItemIds = Array.from(
     new Set(
       (Array.isArray(items) ? items : [])
@@ -82,7 +83,7 @@ async function getShopOrderCostCodesByCatalogItemId(items: any[]): Promise<Recor
 }
 
 function assertActiveRoleUser(
-  user: any,
+  user: Awaited<ReturnType<typeof getUserProfile>>,
   allowedRoles: readonly CurrentFunctionRole[],
   errorMessage: string,
 ) {
@@ -105,7 +106,7 @@ function assertActiveRoleUser(
 }
 
 function assertCanSendSubmittedFieldWorkflowEmail(
-  user: any,
+  user: Awaited<ReturnType<typeof getUserProfile>>,
   jobId: string,
   jobDetails: Awaited<ReturnType<typeof getJobDetails>>,
   errorMessage: string,
@@ -150,29 +151,7 @@ async function recordSubmittedEmailStatus(
   }
 }
 
-async function hasSubmittedEmailOperationAlreadySent(
-  refs: DocumentReference[],
-  operationId: string,
-  context: Record<string, unknown>,
-): Promise<boolean> {
-  try {
-    for (const ref of refs) {
-      const snap = await ref.get()
-      if (!snap.exists) continue
-      if (isSubmittedEmailOperationAlreadySent(snap.data(), operationId)) {
-        return true
-      }
-    }
-  } catch (error) {
-    console.warn('[hasSubmittedEmailOperationAlreadySent] Failed to check email operation status', {
-      ...context,
-      operationId,
-      error,
-    })
-  }
 
-  return false
-}
 
 function dailyLogEmailStatusRefs(jobId: string, dailyLogId: string): DocumentReference[] {
   return [
@@ -192,13 +171,13 @@ async function getJobScopedShopOrderSnapshot(jobId: string, shopOrderId: string)
   return db.collection(COLLECTIONS.JOBS).doc(jobId).collection('shop_orders').doc(shopOrderId).get()
 }
 
-function toNumber(value: any): number {
+function toNumber(value: unknown): number {
   const n = Number(value)
   if (!Number.isFinite(n) || Number.isNaN(n)) return 0
   return n
 }
 
-function normalizeProductionBurden(value: any): number {
+function normalizeProductionBurden(value: unknown): number {
   const burden = Number(value)
   if (!Number.isFinite(burden) || Number.isNaN(burden) || burden < 0) {
     return DEFAULT_PRODUCTION_BURDEN
@@ -206,15 +185,15 @@ function normalizeProductionBurden(value: any): number {
   return burden
 }
 
-function getProductionMultiplier(productionBurden: any): number {
+function getProductionMultiplier(productionBurden: unknown): number {
   return 1 + normalizeProductionBurden(productionBurden)
 }
 
 function calculateUnitCostForExport(
-  employeeWage: any,
-  hours: any,
-  production: any,
-  productionBurden = DEFAULT_PRODUCTION_BURDEN,
+  employeeWage: unknown,
+  hours: unknown,
+  production: unknown,
+  productionBurden: unknown = DEFAULT_PRODUCTION_BURDEN,
 ): number {
   const wageValue = Math.max(0, toNumber(employeeWage))
   const hourValue = Math.max(0, toNumber(hours))
@@ -265,7 +244,7 @@ function buildWeekDateRecord(weekStartDate: string): Record<(typeof DAY_KEYS)[nu
   return dates
 }
 
-function mergeDayDates(target: Record<(typeof DAY_KEYS)[number], string>, sourceDays: any[]): void {
+function mergeDayDates(target: Record<(typeof DAY_KEYS)[number], string>, sourceDays: DocumentData[]): void {
   for (const day of Array.isArray(sourceDays) ? sourceDays : []) {
     const idx =
       typeof day?.dayOfWeek === 'number' && day.dayOfWeek >= 0 && day.dayOfWeek < DAY_KEYS.length
@@ -279,7 +258,7 @@ function mergeDayDates(target: Record<(typeof DAY_KEYS)[number], string>, source
   }
 }
 
-function formatPlexxisNumber(value: any, blankWhenZero = false): string {
+function formatPlexxisNumber(value: unknown, blankWhenZero = false): string {
   const numeric = toNumber(value)
   if (blankWhenZero && numeric === 0) return ''
   return numeric
@@ -288,7 +267,7 @@ function formatPlexxisNumber(value: any, blankWhenZero = false): string {
     .replace(/(\.\d)0$/, '$1')
 }
 
-function escapeCsvValue(value: any): string {
+function escapeCsvValue(value: unknown): string {
   const str = String(value ?? '')
   if (!str.length) return ''
   if (/[",\n\r]/.test(str)) {
@@ -314,12 +293,7 @@ function formatDateOnly(value: Date): string {
   return `${yyyy}-${mm}-${dd}`
 }
 
-function parseDateOnly(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || '').trim())) return null
-  const parsed = new Date(`${String(value || '').trim()}T00:00:00Z`)
-  if (Number.isNaN(parsed.getTime())) return null
-  return formatDateOnly(parsed) === String(value || '').trim() ? parsed : null
-}
+
 
 function formatWeekEndingLabel(value: string): string {
   const normalized = String(value || '').trim()
@@ -327,56 +301,9 @@ function formatWeekEndingLabel(value: string): string {
   return formatPlexxisDate(normalized)
 }
 
-function deriveEmployeeNameParts(timecard: any): {
-  firstName: string
-  lastName: string
-  employeeName: string
-} {
-  const firstName = String(timecard?.firstName || '').trim()
-  const lastName = String(timecard?.lastName || '').trim()
 
-  if (firstName || lastName) {
-    return {
-      firstName,
-      lastName,
-      employeeName:
-        `${firstName} ${lastName}`.trim() ||
-        String(timecard?.employeeName || '').trim() ||
-        'Unnamed Employee',
-    }
-  }
 
-  const employeeName = String(timecard?.employeeName || '').trim()
-  if (!employeeName) {
-    return { firstName: '', lastName: '', employeeName: 'Unnamed Employee' }
-  }
-
-  if (employeeName.includes(',')) {
-    const [rawLastName, rawFirstName] = employeeName.split(',', 2)
-    return {
-      firstName: String(rawFirstName || '').trim(),
-      lastName: String(rawLastName || '').trim(),
-      employeeName,
-    }
-  }
-
-  const parts = employeeName.split(/\s+/).filter(Boolean)
-  if (parts.length >= 2) {
-    return {
-      firstName: parts[0] || '',
-      lastName: parts.slice(1).join(' '),
-      employeeName,
-    }
-  }
-
-  return {
-    firstName: employeeName,
-    lastName: '',
-    employeeName,
-  }
-}
-
-function formatPlexxisEmployeeName(timecard: any): string {
+function formatPlexxisEmployeeName(timecard: DocumentData): string {
   const firstNameRaw = String(timecard?.firstName || '').trim()
   const lastNameRaw = String(timecard?.lastName || '').trim()
 
@@ -397,18 +324,18 @@ function formatPlexxisEmployeeName(timecard: any): string {
   return employeeName
 }
 
-function getTimecardDisplayEmployeeCode(timecard: any): string {
+function getTimecardDisplayEmployeeCode(timecard: DocumentData): string {
   return String(timecard?.employeeNumber || timecard?.employeeCode || '').trim()
 }
 
-function toNullableNumber(value: any): number | null {
+function toNullableNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null
   const numeric = Number(value)
   if (!Number.isFinite(numeric) || Number.isNaN(numeric)) return null
   return numeric
 }
 
-async function hydrateTimecardIdentityFields(timecards: any[]): Promise<any[]> {
+async function hydrateTimecardIdentityFields(timecards: DocumentData[]): Promise<DocumentData[]> {
   const entries = Array.isArray(timecards) ? timecards : []
   if (!entries.length) return []
 
@@ -428,8 +355,8 @@ async function hydrateTimecardIdentityFields(timecards: any[]): Promise<any[]> {
     ),
   )
 
-  const employeeDirectory = new Map<string, any>()
-  const rosterDirectory = new Map<string, any>()
+  const employeeDirectory = new Map<string, DocumentData>()
+  const rosterDirectory = new Map<string, DocumentData>()
 
   if (employeeIds.length) {
     const employeeSnapshots = await Promise.all(
@@ -528,33 +455,14 @@ async function hydrateTimecardIdentityFields(timecards: any[]): Promise<any[]> {
   })
 }
 
-export async function prepareTimecardsForPdfCsvExport(timecards: any[]): Promise<any[]> {
+export async function prepareTimecardsForPdfCsvExport(timecards: DocumentData[]): Promise<DocumentData[]> {
   const hydratedTimecards = await hydrateTimecardIdentityFields(timecards)
   return hydratedTimecards.map(normalizeTimecardForEmail)
 }
 
-function getLineDaySum(
-  line: any,
-  key: 'hours' | 'production',
-  dayKey: (typeof DAY_KEYS)[number],
-): number {
-  if (key === 'hours') return toNumber(line?.[dayKey])
-  return toNumber(line?.production?.[dayKey])
-}
 
-function getLineTotalHours(line: any): number {
-  const fromTotals = toNumber(line?.totals?.hours)
-  if (fromTotals > 0) return fromTotals
-  return DAY_KEYS.reduce((sum, key) => sum + getLineDaySum(line, 'hours', key), 0)
-}
 
-function getLineTotalProduction(line: any): number {
-  const fromTotals = toNumber(line?.totals?.production)
-  if (fromTotals > 0) return fromTotals
-  return DAY_KEYS.reduce((sum, key) => sum + getLineDaySum(line, 'production', key), 0)
-}
-
-function pickFirstNonEmptyValue(source: any, keys: string[]): string {
+function pickFirstNonEmptyValue(source: DocumentData, keys: string[]): string {
   for (const key of keys) {
     if (!key) continue
     const value = source?.[key]
@@ -565,7 +473,7 @@ function pickFirstNonEmptyValue(source: any, keys: string[]): string {
   return ''
 }
 
-function getLineSubSection(line: any): string {
+function getLineSubSection(line: DocumentData): string {
   return pickFirstNonEmptyValue(line, [
     'subsectionArea',
     'subSection',
@@ -577,7 +485,7 @@ function getLineSubSection(line: any): string {
   ])
 }
 
-function getLineActivityCode(line: any): string {
+function getLineActivityCode(line: DocumentData): string {
   return pickFirstNonEmptyValue(line, [
     'account',
     'acct',
@@ -589,11 +497,11 @@ function getLineActivityCode(line: any): string {
   ])
 }
 
-function getLineCostCode(line: any): string {
+function getLineCostCode(line: DocumentData): string {
   return pickFirstNonEmptyValue(line, ['costCode', 'cost_code', 'cost', 'costcode'])
 }
 
-function sanitizeLeakedCodeValue(value: any, disallowedValues: any[]): string {
+function sanitizeLeakedCodeValue(value: unknown, disallowedValues: unknown[]): string {
   const raw = String(value || '').trim()
   if (!raw) return ''
   const disallowed = new Set(
@@ -609,7 +517,7 @@ function sanitizeLeakedCodeValue(value: any, disallowedValues: any[]): string {
   return raw
 }
 
-function sanitizeActivityCode(value: any, line: any, disallowedValues: any[]): string {
+function sanitizeActivityCode(value: unknown, line: DocumentData, disallowedValues: unknown[]): string {
   const raw = sanitizeLeakedCodeValue(value, disallowedValues)
   if (!raw) return ''
 
@@ -627,65 +535,59 @@ function sanitizeActivityCode(value: any, line: any, disallowedValues: any[]): s
   return raw
 }
 
-function getLineOffHours(line: any): number {
+function getLineOffHours(line: DocumentData): number {
   return toNumber(line?.offHours ?? line?.off?.hours ?? line?.off)
 }
 
-function getLineOffProduction(line: any): number {
+function getLineOffProduction(line: DocumentData): number {
   return toNumber(line?.offProduction ?? line?.off?.production)
 }
 
-function getLineOffCost(line: any): number {
+function getLineOffCost(line: DocumentData): number {
   return toNumber(line?.offCost ?? line?.off?.cost ?? line?.off?.amount)
 }
 
-function parseOptionalHoursOverride(value: any): number | null {
-  if (value === null || value === undefined) return null
-  if (typeof value === 'string' && !value.trim()) return null
-  const parsed = Number(value)
-  if (!Number.isFinite(parsed) || Number.isNaN(parsed) || parsed < 0) return null
-  return parsed
-}
 
-function getLineMonSatHours(line: any): number {
+
+function getLineMonSatHours(line: DocumentData): number {
   return ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'].reduce(
     (sum, key) => sum + toNumber(line?.[key]),
     0,
   )
 }
 
-function getLineMonSatProduction(line: any): number {
+function getLineMonSatProduction(line: DocumentData): number {
   return ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'].reduce(
     (sum, key) => sum + toNumber(line?.production?.[key]),
     0,
   )
 }
 
-function getLineMonSatCost(line: any): number {
+function getLineMonSatCost(line: DocumentData): number {
   return ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'].reduce(
     (sum, key) => sum + toNumber(line?.unitCost?.[key]),
     0,
   )
 }
 
-function getLineTotalHoursForForm(line: any): number {
+function getLineTotalHoursForForm(line: DocumentData): number {
   // Form TOTAL for H row is based on MON-SAT hours.
   return getLineMonSatHours(line)
 }
 
-function getLineTotalProductionForForm(line: any): number {
+function getLineTotalProductionForForm(line: DocumentData): number {
   // Form TOTAL for P row is based on MON-SAT production.
   return getLineMonSatProduction(line)
 }
 
-function getLineSummaryCostForForm(line: any, employeeWage: any, productionBurden: any): number {
+function getLineSummaryCostForForm(line: DocumentData, employeeWage: unknown, productionBurden: unknown): number {
   const totalHours = getLineTotalHoursForForm(line)
   const totalProduction = getLineTotalProductionForForm(line)
   if (totalHours <= 0 || totalProduction <= 0) return 0
   return calculateUnitCostForExport(employeeWage, totalHours, totalProduction, productionBurden)
 }
 
-function getLineTotalCostForForm(line: any, employeeWage?: any, productionBurden?: any): number {
+function getLineTotalCostForForm(line: DocumentData, employeeWage?: unknown, productionBurden?: unknown): number {
   if (employeeWage !== undefined) {
     const summaryCost = getLineSummaryCostForForm(line, employeeWage, productionBurden)
     if (summaryCost > 0) return summaryCost
@@ -695,7 +597,7 @@ function getLineTotalCostForForm(line: any, employeeWage?: any, productionBurden
   return getLineMonSatCost(line)
 }
 
-function hasMeaningfulLineDataForPdf(line: any): boolean {
+function hasMeaningfulLineDataForPdf(line: DocumentData): boolean {
   const totalHours = getLineTotalHoursForForm(line)
   const totalProduction = getLineTotalProductionForForm(line)
   const totalCost = getLineMonSatCost(line)
@@ -712,7 +614,7 @@ function hasMeaningfulLineDataForPdf(line: any): boolean {
   )
 }
 
-function hasMeaningfulLineDataForCsv(line: any): boolean {
+function hasMeaningfulLineDataForCsv(line: DocumentData): boolean {
   const totalHours = getLineTotalHoursForForm(line)
   const totalProduction = getLineTotalProductionForForm(line)
   const subSection = getLineSubSection(line)
@@ -721,11 +623,11 @@ function hasMeaningfulLineDataForCsv(line: any): boolean {
   return totalHours > 0 || totalProduction > 0 || !!subSection || !!activityCode || !!costCode
 }
 
-function hasMeaningfulTimecard(tc: any): boolean {
+function hasMeaningfulTimecard(tc: DocumentData): boolean {
   const lines = Array.isArray(tc?.lines) ? tc.lines : []
   if (
     lines.some(
-      (line: any) => hasMeaningfulLineDataForCsv(line) || hasMeaningfulLineDataForPdf(line),
+      (line: DocumentData) => hasMeaningfulLineDataForCsv(line) || hasMeaningfulLineDataForPdf(line),
     )
   )
     return true
@@ -734,43 +636,11 @@ function hasMeaningfulTimecard(tc: any): boolean {
   return hoursTotal > 0 || productionTotal > 0
 }
 
-function roundToHundredths(value: number): number {
-  return Math.round(toNumber(value) * 100) / 100
-}
 
-function validatePdfCsvHourParity(timecards: any[]): void {
-  const mismatches: string[] = []
-
-  for (const tc of Array.isArray(timecards) ? timecards : []) {
-    const lines = Array.isArray(tc?.lines) ? tc.lines : []
-    const pdfHours = lines
-      .filter((line: any) => hasMeaningfulLineDataForPdf(line))
-      .reduce((sum: number, line: any) => sum + getLineTotalHoursForForm(line), 0)
-
-    const csvHours = lines
-      .filter((line: any) => hasMeaningfulLineDataForCsv(line))
-      .reduce((sum: number, line: any) => sum + getLineTotalHoursForForm(line), 0)
-
-    if (Math.abs(roundToHundredths(pdfHours) - roundToHundredths(csvHours)) > 0.001) {
-      const employeeName =
-        formatPlexxisEmployeeName(tc) || getTimecardDisplayEmployeeCode(tc) || 'Unknown employee'
-      mismatches.push(
-        `${employeeName}: PDF ${roundToHundredths(pdfHours)} vs CSV ${roundToHundredths(csvHours)}`,
-      )
-    }
-  }
-
-  if (mismatches.length) {
-    throw new HttpsError(
-      'internal',
-      `Hour parity validation failed: ${mismatches.slice(0, 8).join('; ')}`,
-    )
-  }
-}
 
 interface CallableRequestLike {
   auth?: { uid: string } | null
-  data?: any
+  data?: DocumentData
 }
 
 interface SendDailyLogEmailDependencies {
@@ -807,12 +677,12 @@ const defaultSendDailyLogEmailDependencies: SendDailyLogEmailDependencies = {
   recordSubmittedEmailStatus,
 }
 
-export function normalizeTimecardForEmail(tc: any) {
+export function normalizeTimecardForEmail(tc: DocumentData) {
   const employeeWage = toNumber(tc?.employeeWage ?? tc?.wage)
   const sourceLines =
     Array.isArray(tc?.lines) && tc.lines.length ? tc.lines : Array.isArray(tc?.jobs) ? tc.jobs : []
 
-  const lines = sourceLines.map((source: any) => {
+  const lines = sourceLines.map((source: DocumentData) => {
     const hoursByDay: Record<(typeof DAY_KEYS)[number], number> = {
       sun: 0,
       mon: 0,
@@ -894,7 +764,7 @@ export function normalizeTimecardForEmail(tc: any) {
       tc?.employeeNumber,
     ])
 
-    const line: any = {
+    const line: DocumentData = {
       jobNumber: lineJobCode,
       subsectionArea: lineSubSection,
       area: lineSubSection,
@@ -952,7 +822,7 @@ export function normalizeTimecardForEmail(tc: any) {
   })
 
   const totals = lines.reduce(
-    (agg: any, line: any) => {
+    (agg: DocumentData, line: DocumentData) => {
       agg.hoursTotal += Number(line?.totals?.hours) || 0
       agg.productionTotal += Number(line?.totals?.production) || 0
       agg.lineTotal += Number(line?.totals?.lineTotal) || 0
@@ -1114,12 +984,12 @@ export async function handleSendDailyLogEmail(
       }
       await beforeProviderSend?.()
       await deps.sendEmail(email)
-    } catch (emailError: any) {
+    } catch (emailError) {
       await deps.recordSubmittedEmailStatus(
         statusRefs,
         {
           emailSent: false,
-          emailMessage: emailError?.message || 'Failed to send daily log email',
+          emailMessage: (emailError as Error | undefined)?.message || 'Failed to send daily log email',
           operationId,
         },
         operationContext,
@@ -1138,10 +1008,10 @@ export async function handleSendDailyLogEmail(
     }
     await deps.recordSubmittedEmailStatus(statusRefs, emailResult, operationContext)
     return { success: true, message: emailResult.emailMessage }
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error sending daily log email:', error)
     if (error instanceof HttpsError) throw error
-    throw new HttpsError('internal', error?.message || 'Failed to send daily log email')
+    throw new HttpsError('internal', (error as Error | undefined)?.message || 'Failed to send daily log email')
   }
 }
 
@@ -1158,7 +1028,7 @@ export const sendDailyLogEmail = onCall(
 )
 
 export function buildTimecardCsv(
-  timecards: any[],
+  timecards: DocumentData[],
   weekStart: string,
   defaultJobCode?: string,
 ): string {
@@ -1287,7 +1157,7 @@ export async function buildTimecardPdfBuffer(
     jobNumber?: string
     submittedBy?: string
     weekStart?: string
-    timecards: any[]
+    timecards: DocumentData[]
   },
   options: TimecardPdfBuildOptions = {},
 ): Promise<Buffer> {
@@ -1298,8 +1168,8 @@ export async function buildTimecardPdfBuffer(
 
   const monSatKeys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
 
-  const safeText = (value: any) => String(value ?? '').trim() || '-'
-  const fmt = (value: any, blankWhenZero = false) => {
+  const safeText = (value: unknown) => String(value ?? '').trim() || '-'
+  const fmt = (value: unknown, blankWhenZero = false) => {
     const numeric = toNumber(value)
     if (blankWhenZero && numeric === 0) return ''
     return numeric
@@ -1307,22 +1177,22 @@ export async function buildTimecardPdfBuffer(
       .replace(/\.00$/, '')
       .replace(/(\.\d)0$/, '$1')
   }
-  const fmtWorkbookEntry = (value: any, decimals = 2, blankWhenZero = false) => {
+  const fmtWorkbookEntry = (value: unknown, decimals = 2, blankWhenZero = false) => {
     const numeric = toNumber(value)
     if (blankWhenZero && numeric === 0) return ''
     return numeric.toFixed(decimals)
   }
-  const fmtWorkbookHoursTotal = (value: any, blankWhenZero = false) => {
+  const fmtWorkbookHoursTotal = (value: unknown, blankWhenZero = false) => {
     const numeric = toNumber(value)
     if (blankWhenZero && numeric === 0) return ''
     return numeric.toFixed(1)
   }
-  const fmtWorkbookCost = (value: any, blankWhenZero = false) => {
+  const fmtWorkbookCost = (value: unknown, blankWhenZero = false) => {
     const numeric = toNumber(value)
     if (blankWhenZero && numeric === 0) return ''
     return numeric.toFixed(2)
   }
-  const fmtWorkbookSummaryCost = (value: any, blankWhenZero = false) => {
+  const fmtWorkbookSummaryCost = (value: unknown, blankWhenZero = false) => {
     const numeric = toNumber(value)
     if (blankWhenZero && numeric === 0) return ''
     return numeric.toFixed(3)
@@ -1614,7 +1484,7 @@ export async function buildTimecardPdfBuffer(
     }
 
     const drawTimecardCard = (
-      tc: any,
+      tc: DocumentData,
       x: number,
       y: number,
       width: number,
@@ -1772,7 +1642,7 @@ export async function buildTimecardPdfBuffer(
       const lines = renderBlankTemplate
         ? []
         : Array.isArray(tc?.lines)
-          ? tc.lines.filter((line: any) => hasMeaningfulLineDataForPdf(line))
+          ? tc.lines.filter((line: DocumentData) => hasMeaningfulLineDataForPdf(line))
           : []
       const employeeWage = toNumber(tc?.employeeWage ?? tc?.wage)
 
@@ -1939,12 +1809,12 @@ export async function buildTimecardPdfBuffer(
       }
 
       const footerTop = gridTop + tableHeaderHeight + maxLineGroups * lineGroupHeight
-      const mondayHours = lines.reduce((sum: number, line: any) => sum + toNumber(line?.mon), 0)
-      const tuesdayHours = lines.reduce((sum: number, line: any) => sum + toNumber(line?.tue), 0)
-      const wednesdayHours = lines.reduce((sum: number, line: any) => sum + toNumber(line?.wed), 0)
-      const thursdayHours = lines.reduce((sum: number, line: any) => sum + toNumber(line?.thu), 0)
-      const fridayHours = lines.reduce((sum: number, line: any) => sum + toNumber(line?.fri), 0)
-      const saturdayHours = lines.reduce((sum: number, line: any) => sum + toNumber(line?.sat), 0)
+      const mondayHours = lines.reduce((sum: number, line: DocumentData) => sum + toNumber(line?.mon), 0)
+      const tuesdayHours = lines.reduce((sum: number, line: DocumentData) => sum + toNumber(line?.tue), 0)
+      const wednesdayHours = lines.reduce((sum: number, line: DocumentData) => sum + toNumber(line?.wed), 0)
+      const thursdayHours = lines.reduce((sum: number, line: DocumentData) => sum + toNumber(line?.thu), 0)
+      const fridayHours = lines.reduce((sum: number, line: DocumentData) => sum + toNumber(line?.fri), 0)
+      const saturdayHours = lines.reduce((sum: number, line: DocumentData) => sum + toNumber(line?.sat), 0)
       const weekTotalHours =
         mondayHours + tuesdayHours + wednesdayHours + thursdayHours + fridayHours + saturdayHours
 
@@ -2192,10 +2062,10 @@ export async function buildTimecardPdfBuffer(
 
       const leftX = contentLeft
       const rightX = contentLeft + cardWidth + columnGap
-      drawTimecardCard(timecards[idx], leftX, cardTop, cardWidth, cardHeight, false)
+      drawTimecardCard(timecards[idx]!, leftX, cardTop, cardWidth, cardHeight, false)
 
       if (idx + 1 < timecards.length) {
-        drawTimecardCard(timecards[idx + 1], rightX, cardTop, cardWidth, cardHeight, false)
+        drawTimecardCard(timecards[idx + 1]!, rightX, cardTop, cardWidth, cardHeight, false)
       }
     }
 
@@ -2331,7 +2201,7 @@ export async function handleSendShopOrderEmail(
       throw new HttpsError('failed-precondition', ERROR_MESSAGES.RECIPIENTS_REQUIRED)
     }
 
-    let order: any = null
+    let order: DocumentData | null = null
 
     const rootOrder = await deps.getShopOrder(shopOrderId)
 
@@ -2344,7 +2214,7 @@ export async function handleSendShopOrderEmail(
       const jobDeliveryDate = String(jobOrderData.deliveryDate || '').trim()
 
       order = {
-        ...(rootOrder || {}),
+        ...rootOrder,
         id: jobOrderSnap.id,
         ...jobOrderData,
         jobId,
@@ -2388,12 +2258,12 @@ export async function handleSendShopOrderEmail(
       }
       await beforeProviderSend?.()
       await deps.sendEmail(email)
-    } catch (emailError: any) {
+    } catch (emailError) {
       await deps.recordSubmittedEmailStatus(
         statusRefs,
         {
           emailSent: false,
-          emailMessage: emailError?.message || 'Failed to send shop order email',
+          emailMessage: (emailError as Error | undefined)?.message || 'Failed to send shop order email',
           operationId,
         },
         operationContext,
@@ -2409,10 +2279,10 @@ export async function handleSendShopOrderEmail(
     }
     await deps.recordSubmittedEmailStatus(statusRefs, emailResult, operationContext)
     return { success: true, message: emailResult.emailMessage }
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error sending shop order email:', error)
     if (error instanceof HttpsError) throw error
-    throw new HttpsError('internal', error?.message || 'Failed to send shop order email')
+    throw new HttpsError('internal', (error as Error | undefined)?.message || 'Failed to send shop order email')
   }
 }
 

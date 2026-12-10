@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect, test } from './helpers/test.js'
 import { createAdminWorkspaceFixture, gotoPhase2App } from './helpers/phase2AppFixture.js'
 
@@ -473,9 +474,7 @@ test.describe('admin page coverage', () => {
     const fixture = createAdminWorkspaceFixture()
     const baseCard = fixture.timecardCards?.[0]
 
-    if (!baseCard) {
-      throw new Error('Admin workspace fixture must include a timecard card for print coverage.')
-    }
+    assert.ok(baseCard, 'Admin workspace fixture must include a timecard card for print coverage.')
 
     const exportId = 'timecard-export-e2e'
     const payload = {

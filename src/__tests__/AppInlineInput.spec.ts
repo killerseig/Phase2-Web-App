@@ -50,7 +50,7 @@ describe('AppInlineInput', () => {
   })
 
   it('passes attrs through, merges custom classes, and forwards the input ref', () => {
-    const inputRef = vi.fn()
+    const inputRef = vi.fn<(...args: unknown[]) => unknown>()
 
     const wrapper = mount(AppInlineInput, {
       props: {

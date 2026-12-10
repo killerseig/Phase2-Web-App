@@ -1,3 +1,5 @@
+import type { DocumentData } from 'firebase-admin/firestore'
+import { serializeFirestoreRecord } from './utils'
 import { queueFieldSubmission } from './fieldSubmissionQueue'
 import {
   FieldPath,
@@ -67,7 +69,7 @@ const shopOrderItemCollator = new Intl.Collator(undefined, {
   sensitivity: 'base',
 })
 
-function sanitizeItem(item: any) {
+function sanitizeItem(item: DocumentData) {
   return {
     id: text(item?.id) || makeItemId(),
     sourceType: text(item?.sourceType) === 'custom' ? 'custom' : 'catalog',
@@ -81,7 +83,7 @@ function sanitizeItem(item: any) {
   }
 }
 
-function getShopOrderItemDisplayName(item: any) {
+function getShopOrderItemDisplayName(item: DocumentData) {
   const description = text(item?.description) || 'Untitled Item'
   if (text(item?.sourceType) !== 'catalog') return description
 
@@ -217,30 +219,14 @@ async function getShopOrderDoc(orderId: string) {
   return { orderRef, orderSnap, order, jobId }
 }
 
-function serializeFirestoreValue(value: any): any {
-  if (value === null || value === undefined) return value
-  if (typeof value?.toDate === 'function') {
-    return value.toDate().toISOString()
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => serializeFirestoreValue(entry))
-  }
-  if (typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, serializeFirestoreValue(entry)]),
-    )
-  }
-  return value
-}
-
 function normalizeOrderForResponse(doc: QueryDocumentSnapshot | DocumentSnapshot) {
   return {
     id: doc.id,
-    ...serializeFirestoreValue(doc.data() || {}),
+    ...serializeFirestoreRecord(doc.data() || {}),
   }
 }
 
-function getOrderSortTimestamp(order: any) {
+function getOrderSortTimestamp(order: DocumentData) {
   const submitted = Date.parse(text(order?.submittedAt))
   if (Number.isFinite(submitted)) return submitted
 
@@ -251,7 +237,7 @@ function getOrderSortTimestamp(order: any) {
   return Number.isFinite(created) ? created : 0
 }
 
-function sortOrderResponses(orders: any[]) {
+function sortOrderResponses(orders: DocumentData[]) {
   return orders.slice().sort((left, right) => (
     getOrderSortTimestamp(right) - getOrderSortTimestamp(left)
     || text(right.id).localeCompare(text(left.id))

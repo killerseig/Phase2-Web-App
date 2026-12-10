@@ -119,7 +119,7 @@ const WorkbookStub = {
   ],
   emits: ['changed'],
   template: `
-    <button type="button" :data-testid="'workbook-' + card.id" @click="$emit('changed')">
+    <button type="button" :data-testid="'workbook-' + card.id" @click="$emit('changed', { wageRate: 38.5, notes: 'Crew update' })">
       {{ card.fullName }}
     </button>
   `,
@@ -146,8 +146,8 @@ function mountPanel(overrides = {}) {
       isCardReadOnly: (cardId: string) => cardId !== 'export-card-1',
       getCardShellStyle: (cardId: string) => ({ minHeight: cardId === 'export-card-1' ? '100px' : '200px' }),
       getCardScaleStyle: (cardId: string) => ({ transform: cardId === 'export-card-1' ? 'scale(0.8)' : 'scale(1)' }),
-      setCardShellElement: vi.fn(),
-      setCardContentElement: vi.fn(),
+      setCardShellElement: vi.fn<(...args: unknown[]) => unknown>(),
+      setCardContentElement: vi.fn<(...args: unknown[]) => unknown>(),
       ...overrides,
     },
     global: {
@@ -226,14 +226,15 @@ describe('TimecardExportCanvasPanel', () => {
 
     expect(wrapper.emitted('selectCard')).toEqual([['export-card-1']])
     expect(wrapper.emitted('toggleCardCompact')).toEqual([['export-card-1']])
+    expect(cards[0]).toMatchObject({ wageRate: 38.5, notes: 'Crew update' })
     expect(wrapper.emitted('workbookChanged')).toEqual([[cards[0]]])
     expect(wrapper.emitted('toggleCardEditMode')).toEqual([['export-card-1']])
     expect(wrapper.emitted('removeCard')).toEqual([[cards[0]]])
   })
 
   it('passes measurement events to the provided callback props', async () => {
-    const setCardShellElement = vi.fn()
-    const setCardContentElement = vi.fn()
+    const setCardShellElement = vi.fn<(...args: unknown[]) => unknown>()
+    const setCardContentElement = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mountPanel({
       setCardShellElement,
       setCardContentElement,

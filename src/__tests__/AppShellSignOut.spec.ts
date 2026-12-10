@@ -2,8 +2,8 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import AppShell from '@/layouts/AppShell.vue'
 const { auth, push } = vi.hoisted(() => ({
-  auth: { rawRole: 'admin', displayName: 'Test Admin', signOut: vi.fn(async () => {}) },
-  push: vi.fn(async () => {}),
+  auth: { rawRole: 'admin', displayName: 'Test Admin', signOut: vi.fn<() => Promise<void>>(async () => {}) },
+  push: vi.fn<() => Promise<void>>(async () => {}),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('vue-router', async importOriginal => ({
@@ -31,7 +31,7 @@ it('keeps authentication and route intact when draft preparation is cancelled', 
 })
 it('waits for preparation and prevents duplicate sign-out while it is pending', async () => {
   let approve!: (accepted: boolean) => void
-  const prepare = vi.fn(() => new Promise<boolean>(resolve => { approve = resolve }))
+  const prepare = vi.fn<() => Promise<boolean>>(() => new Promise<boolean>(resolve => { approve = resolve }))
   const button = render(prepare)
   await button.trigger('click')
   expect(button.attributes('disabled')).toBeDefined()

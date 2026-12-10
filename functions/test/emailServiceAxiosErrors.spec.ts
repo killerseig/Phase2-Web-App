@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMAIL } from '../src/constants'
 import type { SendEmailOptions } from '../src/emailService'
 
-const axiosPostMock = vi.hoisted(() => vi.fn())
+const axiosPostMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<{ data: { access_token: string; expires_in: number; }; }>>())
 
 vi.mock('axios', () => ({
   default: {

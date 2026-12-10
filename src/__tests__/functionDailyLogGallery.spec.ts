@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  directGet: vi.fn(),
-  nestedGet: vi.fn(),
-  getJobDetails: vi.fn(),
+  directGet: vi.fn<(...args: unknown[]) => unknown>(),
+  nestedGet: vi.fn<(...args: unknown[]) => unknown>(),
+  getJobDetails: vi.fn<(...args: unknown[]) => unknown>(),
 }))
 
 vi.mock('../../functions/src/runtime', () => ({
   storageBucket: { name: 'phase2-test.appspot.com' },
   db: {
-    collection: vi.fn((collectionName: string) => {
+    collection: vi.fn<(collectionName: string) => unknown>((collectionName: string) => {
       if (collectionName === 'dailyLogs') {
         return {
           doc: (dailyLogId: string) => ({

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
-const { api } = vi.hoisted(() => ({ api: vi.fn() }))
+const { api } = vi.hoisted(() => ({ api: vi.fn<(...args: unknown[]) => unknown>() }))
 vi.mock('@/services/forms', () => ({ formApi: api }))
 import FormEntriesView from './FormEntriesView.vue'
 beforeEach(() => { api.mockReset() })

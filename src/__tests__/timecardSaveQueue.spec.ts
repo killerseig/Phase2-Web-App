@@ -26,7 +26,7 @@ describe('useTimecardSaveQueue', () => {
     vi.useFakeTimers()
     try {
       const cards: TestCard[] = [{ id: 'card-a', label: 'A' }]
-      const saveCard = vi.fn(async () => {})
+      const saveCard = vi.fn<(card: TestCard) => Promise<void>>(async () => {})
       const queue = useTimecardSaveQueue<TestCard>({
         canSave: () => true,
         getCards: () => cards,
@@ -56,7 +56,7 @@ describe('useTimecardSaveQueue', () => {
     const cards: TestCard[] = [{ id: 'card-a', label: 'A' }]
     const firstSave = createDeferred()
     const secondSave = createDeferred()
-    const saveCard = vi.fn(async () => {
+    const saveCard = vi.fn<(card: TestCard) => Promise<void>>(async () => {
       const deferred = saveCard.mock.calls.length === 1 ? firstSave : secondSave
       await deferred.promise
     })

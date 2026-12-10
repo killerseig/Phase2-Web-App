@@ -2,6 +2,11 @@ import { expect, test, type Page } from './helpers/test.js'
 import { createJobsFixture, gotoPhase2App } from './helpers/phase2AppFixture.js'
 import { phase2Site } from '../src/features/website/phase2Site.js'
 
+async function openStarterReview(page: Page) {
+  const summary = page.getByText('Complete website starter', { exact: true })
+  if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
+}
+
 async function setup(page: Page) {
   const draft = phase2Site({ logo: '', interior: '' })
   draft.pages = draft.pages.slice(0, 1)
@@ -33,6 +38,7 @@ test('starter cancel preserves the owner draft and never saves or publishes', as
 })
 
 test('starter backs up the owner draft and waits for explicit save', async ({page}) => {
+  await page.clock.install()
   const api = await setup(page)
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', {name:'Review nine-page starter',exact:true}).click()
@@ -43,7 +49,7 @@ test('starter backs up the owner draft and waits for explicit save', async ({pag
   const backups = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('website-starter-backup:')).map(key => JSON.parse(localStorage.getItem(key)!)))
   expect(backups).toHaveLength(1)
   expect(backups[0].draft.pages[0].title).toBe('Original owner page')
-  await page.waitForTimeout(3500)
+  await page.clock.runFor(3500)
   expect(api.actions).not.toContain('save')
   await page.getByRole('button', {name:'Save draft',exact:true}).click()
   await expect.poll(() => api.saved()).toBeTruthy()
@@ -71,6 +77,7 @@ test('failed starter backup leaves the owner draft unchanged', async ({page}) =>
 
 
 test('recovered starter review remains paused until an explicit save', async ({page}) => {
+  await page.clock.install()
   const api = await setup(page)
   await page.getByRole('button', {name:'Review nine-page starter',exact:true}).click()
   await page.getByRole('button', {name:'Back up and review starter',exact:true}).click()
@@ -81,7 +88,7 @@ test('recovered starter review remains paused until an explicit save', async ({p
   await page.reload()
   await page.getByRole('button', {name:'Recover edits',exact:true}).click()
   await expect(page.getByText('Starter review: automatic saving is paused.', {exact:false})).toBeVisible()
-  await page.waitForTimeout(3500)
+  await page.clock.runFor(3500)
   expect(api.actions).not.toContain('save')
   expect(api.actions).not.toContain('publish')
 })
@@ -90,9 +97,8 @@ test('recovered starter review remains paused until an explicit save', async ({p
 test('repeated starter reviews preserve separate backups without automatic saves', async ({page}) => {
   const api = await setup(page)
   for (let index = 0; index < 2; index++) {
-    const summary = page.getByText('Complete website starter', {exact:true})
     await expect(page.getByRole('button', {name:'Review nine-page starter',exact:true})).toBeEnabled()
-    if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
+    await openStarterReview(page)
     await expect(page.getByRole('button', {name:'Review nine-page starter',exact:true})).toBeVisible()
     await page.getByRole('button', {name:'Review nine-page starter',exact:true}).click()
     await page.getByRole('button', {name:'Back up and review starter',exact:true}).click()

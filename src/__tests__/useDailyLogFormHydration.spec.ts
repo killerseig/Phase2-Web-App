@@ -90,11 +90,11 @@ function mountHydration(options: {
   )
   const siteInfo = ref(options.siteInfo ?? makeSiteInfo())
   const lastSavedSignature = ref('')
-  const clearRecipientInput = vi.fn()
-  const hydrateForm = vi.fn((callback: () => void) => {
+  const clearRecipientInput = vi.fn<() => void>()
+  const hydrateForm = vi.fn<(callback: () => void) => void>((callback: () => void) => {
     callback()
   })
-  const setSavedPayloadSnapshot = vi.fn((payload: DailyLogPayload) => {
+  const setSavedPayloadSnapshot = vi.fn<(payload: DailyLogPayload) => void>((payload: DailyLogPayload) => {
     lastSavedSignature.value = serializePayload(payload)
   })
 

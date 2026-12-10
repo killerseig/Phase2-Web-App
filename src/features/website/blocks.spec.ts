@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import {
   blockErrors,
@@ -13,8 +13,8 @@ import WebsiteBlocks from '@/components/website/WebsiteBlocks.vue'
 describe('website component widgets', () => {
   it('validates numeric content, icon choices, column counts and donut/progress constraints', () => {
     for (const value of [NaN, Infinity, 1e10, '10'])
-      expect(() => validateBlockItem({ value })).toThrow()
-    expect(() => validateBlockItem({ icon: 'star onclick=alert(1)' })).toThrow()
+      expect(() => validateBlockItem({ value })).toThrow('Enter a finite value between -1 billion and 1 billion.')
+    expect(() => validateBlockItem({ icon: 'star onclick=alert(1)' })).toThrow('Choose an icon from the library.')
     expect(validateBlockItem({ icon: 'shield', subtitle: ' Safety ', value: 0 })).toEqual({
       icon: 'shield',
       subtitle: 'Safety',
@@ -26,7 +26,7 @@ describe('website component widgets', () => {
       { chartType: 'script' },
       { unknown: true },
     ])
-      expect(() => validateBlockOptions(options)).toThrow()
+      expect(() => validateBlockOptions(options)).toThrow(/(?:Choose between one and six columns\.|Invalid chartType setting\.|Unknown widget setting\.)/)
     const chart = newSection('chart')
     chart.blockOptions = { chartType: 'donut' }
     chart.items = [{ ...newItem(), title: 'First', value: 0 }]

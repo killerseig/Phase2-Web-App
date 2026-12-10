@@ -1,7 +1,8 @@
-import { expect, test } from './helpers/test.js'
+import { expect, test, type Page } from './helpers/test.js'
 import { mockDashboard } from './helpers/dashboardFixture.js'
 import { setupFormServer } from './helpers/formFixture.js'
 import { createJobDashboardFixture } from './helpers/phase2AppFixture.js'
+const dashboardPaths = { job: '/dashboards/job-home/job-e2e', role: '/dashboards/role-home', personal: '/dashboards/personal' } as const
 const widgets = [
   { id: 'work', type: 'workflows' as const, title: 'Job tools', text: '', span: 12 as const },
 ]
@@ -18,49 +19,14 @@ for (const width of [1280, 390])
       await page.setViewportSize({ width, height: 900 })
       const api = await mockDashboard(page, false)
       api.layouts.set(scope === 'role' ? 'role-foreman' : 'personal', { version: 1, widgets })
-      if (scope === 'job')
-        await page.route(/\/(?:dashboardWorkspace|sharedDashboardWorkspace)$/, async (route) => {
-          const headers = {
-            'access-control-allow-origin': '*',
-            'access-control-allow-headers': '*',
-          }
-          if (route.request().method() === 'OPTIONS') {
-            await route.fulfill({ status: 204, headers })
-            return
-          }
-          await route.fulfill({
-            headers,
-            json: {
-              result: {
-                version: 1,
-                widgets,
-                canEdit: false,
-                role: 'foreman',
-                allowRoleEditing: false,
-                job: { id: 'job-e2e', name: 'Test job', code: '1A' },
-                notes: {},
-                events: [],
-                notesVersion: 0,
-              },
-            },
-          })
-        })
-      const path =
-        scope === 'job'
-          ? '/dashboards/job-home/job-e2e'
-          : scope === 'role'
-            ? '/dashboards/role-home'
-            : '/dashboards/personal'
+      await mockJobDashboard(page, scope)
+      const path = dashboardPaths[scope]
       const server = await setupFormServer(page, {
         initialPath: path,
         fixture: createJobDashboardFixture(),
         definition,
       })
-      if (scope !== 'job') {
-        const choose = page.getByLabel('Choose job for tools')
-        await choose.click()
-        await choose.selectOption('job-e2e')
-      }
+      await chooseDashboardJob(page, scope)
       const tools = page.locator('.dashboard-workflows')
       await expect(tools.getByRole('link', { name: /Company Library/ })).toHaveAttribute(
         'href',
@@ -103,18 +69,10 @@ for (const width of [1280, 390])
           url.pathname === (scope === 'role' ? '/dashboards/role' : path) &&
           (scope === 'job' || url.searchParams.get('dashboardJob') === 'job-e2e'),
       )
-      if (scope !== 'job')
-        await expect(page.getByLabel('Choose job for tools')).toHaveValue('job-e2e')
+      await expectDashboardJobSelection(page, scope)
       await expect(page.getByRole('list', { name: 'Available forms' })).toBeVisible()
       await expect(form).toBeVisible()
-      if (scope !== 'job') {
-        server.archived = true
-        await page.getByLabel('Choose job for tools').selectOption('')
-        await page.getByLabel('Choose job for tools').selectOption('job-e2e')
-        await expect(
-          page.getByText('No published forms are available to your account.'),
-        ).toBeVisible()
-      }
+      await checkArchivedDashboardForm(page, scope, server)
     })
 
 test('legacy job forms retain Back to job and their original destination', async ({ page }) => {
@@ -170,7 +128,7 @@ for (const scope of ['personal', 'role'] as const)
       if (request.url().endsWith('/formWorkspace') && request.method() === 'POST')
         requests.push(request.postDataJSON().data)
     })
-    const path = scope === 'personal' ? '/dashboards/personal' : '/dashboards/role-home'
+    const path = dashboardPaths[scope]
     const server = await setupFormServer(page, {
       initialPath: path + '?dashboardJob=job-e2e',
       fixture: createJobDashboardFixture(),
@@ -186,3 +144,58 @@ for (const scope of ['personal', 'role'] as const)
     expect(requests.every((request) => request.dashboardJobId === undefined)).toBe(true)
     expect([...server.records.values()][0]!.jobId).toBeUndefined()
   })
+
+async function mockJobDashboard(page: Page, scope: string) {
+  if (scope === 'job')
+    await page.route(/\/(?:dashboardWorkspace|sharedDashboardWorkspace)$/, async (route) => {
+      const headers = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': '*',
+      }
+      if (route.request().method() === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers })
+        return
+      }
+      await route.fulfill({
+        headers,
+        json: {
+          result: {
+            version: 1,
+            widgets,
+            canEdit: false,
+            role: 'foreman',
+            allowRoleEditing: false,
+            job: { id: 'job-e2e', name: 'Test job', code: '1A' },
+            notes: {},
+            events: [],
+            notesVersion: 0,
+          },
+        },
+      })
+    })
+}
+
+async function chooseDashboardJob(page: Page, scope: string) {
+  if (scope !== 'job') {
+    const choose = page.getByLabel('Choose job for tools')
+    await choose.click()
+    await choose.selectOption('job-e2e')
+  }
+
+}
+
+async function expectDashboardJobSelection(page: Page, scope: string) {
+  if (scope !== 'job')
+    await expect(page.getByLabel('Choose job for tools')).toHaveValue('job-e2e')
+}
+
+async function checkArchivedDashboardForm(page: Page, scope: string, server: Awaited<ReturnType<typeof setupFormServer>>) {
+  if (scope !== 'job') {
+    server.archived = true
+    await page.getByLabel('Choose job for tools').selectOption('')
+    await page.getByLabel('Choose job for tools').selectOption('job-e2e')
+    await expect(
+      page.getByText('No published forms are available to your account.'),
+    ).toBeVisible()
+  }
+}

@@ -41,9 +41,9 @@ function mountSelectionSync(options: {
   const canManageGlobalJobDefaults = ref(options.canManageGlobalJobDefaults ?? true)
   const canUseJobSetupEditor = ref(options.canUseJobSetupEditor ?? true)
   const selectedJob = computed(() => jobs.value.find((job) => job.id === selectedJobId.value) ?? null)
-  const applySelectedJobToForm = vi.fn()
-  const clearDetailAutosaveTimer = vi.fn()
-  const shouldHydrateSelectedJob = vi.fn(options.shouldHydrateSelectedJob ?? (() => true))
+  const applySelectedJobToForm = vi.fn<(job: JobRecord | null) => void>()
+  const clearDetailAutosaveTimer = vi.fn<() => void>()
+  const shouldHydrateSelectedJob = vi.fn<(job: JobRecord, previousJob: JobRecord | null) => boolean>(options.shouldHydrateSelectedJob ?? (() => true))
   const scope = effectScope()
 
   scope.run(() => {

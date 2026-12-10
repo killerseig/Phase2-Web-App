@@ -1,9 +1,10 @@
+import type { DocumentData } from 'firebase-admin/firestore'
 /**
  * Email Service
  * Handles email sending via Microsoft Graph API
  */
 
-import axios from 'axios'
+import axios, { type AxiosError } from 'axios'
 import PDFDocument from 'pdfkit'
 import { EMAIL, EMAIL_STYLES } from './constants'
 import {
@@ -65,7 +66,8 @@ async function getGraphAuthToken(): Promise<string> {
 
     console.log('[getGraphAuthToken] Token obtained successfully, expires in', expiresIn, 'seconds')
     return token
-  } catch (error: any) {
+  } catch (cause) {
+    const error = cause as AxiosError
     const failure = new EmailDeliveryError(`Failed to get Graph API token: ${error.message}`, {
       httpStatus: error.response?.status,
     })
@@ -100,13 +102,13 @@ export function buildGraphSenderRecipient(senderEmail: string) {
   }
 }
 
-function compactEmailText(value: any): string {
+function compactEmailText(value: unknown): string {
   return String(value ?? '')
     .replace(/\s+/g, ' ')
     .trim()
 }
 
-function buildSubjectJobLabel(jobNumber: any, jobName: any): string {
+function buildSubjectJobLabel(jobNumber: unknown, jobName: unknown): string {
   const normalizedJobNumber = compactEmailText(jobNumber)
   const normalizedJobName = compactEmailText(jobName)
 
@@ -116,12 +118,12 @@ function buildSubjectJobLabel(jobNumber: any, jobName: any): string {
   return normalizedJobName
 }
 
-function formatShortEmailDate(value: any): string {
+function formatShortEmailDate(value: unknown): string {
   const asDate = resolveOrderEmailDate(value)
   return asDate ? asDate.toLocaleDateString('en-US') : ''
 }
 
-function buildEmailSubject(parts: any[]): string {
+function buildEmailSubject(parts: unknown[]): string {
   return parts.map(compactEmailText).filter(Boolean).join(' | ')
 }
 
@@ -139,7 +141,7 @@ function renderHiddenEmailPreheader(preheader: string): string {
 export function buildDailyLogEmailSubject(
   jobDetails: JobDetails,
   logDate: string,
-  dailyLog: any = {},
+  dailyLog: DocumentData = {},
 ): string {
   const dailyLogPayload = normalizeDailyLogEmailPayload(dailyLog || {})
   return buildEmailSubject([
@@ -154,7 +156,7 @@ export function buildDailyLogEmailSubject(
 }
 
 export function buildShopOrderEmailSubject(
-  order: any,
+  order: DocumentData,
   jobDetails?: Partial<JobDetails> | null,
 ): string {
   return buildEmailSubject([
@@ -179,7 +181,7 @@ export function buildTimecardEmailSubject(payload: {
   ])
 }
 
-function displayValue(value: any): string {
+function displayValue(value: unknown): string {
   if (value === null || value === undefined) return 'N/A'
   if (typeof value === 'string') {
     const trimmed = value.trim()
@@ -189,7 +191,7 @@ function displayValue(value: any): string {
   return 'N/A'
 }
 
-function renderMultilineDisplayValue(value: any, fallback = 'N/A'): string {
+function renderMultilineDisplayValue(value: unknown, fallback = 'N/A'): string {
   if (value === null || value === undefined) return escapeHtml(fallback)
 
   const normalized = String(value).replace(/\r\n/g, '\n').replace(/\r/g, '\n')
@@ -202,7 +204,7 @@ function renderMultilineDisplayValue(value: any, fallback = 'N/A'): string {
     .replace(/\n/g, '<br>')
 }
 
-function renderDailyLogResponseBlock(label: string, value: any, fallback = 'N/A'): string {
+function renderDailyLogResponseBlock(label: string, value: unknown, fallback = 'N/A'): string {
   const labelSuffix = /[?!:]$/.test(label.trim()) ? '' : ':'
   return `
     <div style="margin: 0 0 14px 0;">
@@ -212,7 +214,7 @@ function renderDailyLogResponseBlock(label: string, value: any, fallback = 'N/A'
   `
 }
 
-function formatAnyDate(value: any): string {
+function formatAnyDate(value: unknown): string {
   const asDate = resolveOrderEmailDate(value)
   if (!asDate) return 'N/A'
   return asDate.toLocaleDateString('en-US', {
@@ -223,11 +225,11 @@ function formatAnyDate(value: any): string {
   })
 }
 
-function objectRecord(value: any): Record<string, any> {
+function objectRecord(value: unknown): DocumentData {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 }
 
-export function normalizeDailyLogEmailPayload(dailyLog: any): Record<string, any> {
+export function normalizeDailyLogEmailPayload(dailyLog: DocumentData): DocumentData {
   const root = objectRecord(dailyLog)
   const payload = objectRecord(root.payload)
   const attachments = Array.isArray(payload.attachments)
@@ -485,7 +487,7 @@ export function buildDailyLogAutoSubmitEmail(jobDetails: JobDetails, logDate: st
 export function buildDailyLogEmail(
   jobDetails: JobDetails,
   logDate: string,
-  dailyLog: any,
+  dailyLog: DocumentData,
   options: {
     dailyLogUrl?: string
     inlinePhotoPreviews?: DailyLogInlinePhotoPreview[]
@@ -501,7 +503,7 @@ export function buildDailyLogEmail(
       : [{ trade: '', count: 0, areas: '' }]
   )
     .map(
-      (line: any) => `
+      (line: DocumentData) => `
     <tr>
       <td style="padding: 8px; border: 1px solid #ddd;">${renderEmailText(line.trade)}</td>
       <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">${renderEmailText(line.count)}</td>
@@ -518,7 +520,7 @@ export function buildDailyLogEmail(
       : [{ area: '', high: '', low: '', humidity: '' }]
   )
     .map(
-      (reading: any) => `
+      (reading: DocumentData) => `
     <tr>
       <td style="padding: 8px; border: 1px solid #ddd;">${renderEmailText(reading.area)}</td>
       <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">${renderEmailText(reading.high)}</td>
@@ -667,7 +669,7 @@ export function buildTimecardsEmail(payload: {
   jobNumber?: string
   submittedBy?: string
   weekStart?: string
-  timecards: any[]
+  timecards: DocumentData[]
 }): string {
   const emailSummaryStart = payload.weekStart ? new Date(`${payload.weekStart}T00:00:00`) : null
   const emailSummaryEnd =
@@ -733,7 +735,7 @@ export function buildTimecardsEmail(payload: {
     return `${scaled}${matched[2]}`
   }
 
-  const formatDateOnly = (value: any): string => {
+  const formatDateOnly = (value: unknown): string => {
     if (!value) return ''
 
     if (typeof value === 'string') {
@@ -745,17 +747,17 @@ export function buildTimecardsEmail(payload: {
     }
 
     const parsed =
-      typeof value?.toDate === 'function'
+      value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function'
         ? value.toDate()
         : value instanceof Date
           ? value
-          : new Date(value)
+          : new Date(value as string | number)
 
     if (Number.isNaN(parsed.getTime())) return ''
     return `${parsed.getMonth() + 1}/${parsed.getDate()}/${parsed.getFullYear()}`
   }
 
-  const formatFixedNumber = (value: any, decimals = 2, blankWhenZero = false): string => {
+  const formatFixedNumber = (value: unknown, decimals = 2, blankWhenZero = false): string => {
     const numeric = Number(value ?? 0)
     if (!Number.isFinite(numeric) || Number.isNaN(numeric))
       return blankWhenZero ? '' : (0).toFixed(decimals)
@@ -763,49 +765,28 @@ export function buildTimecardsEmail(payload: {
     return numeric.toFixed(decimals)
   }
 
-  const formatTrimmedNumber = (value: any, decimals = 2, blankWhenZero = false): string => {
+  const formatTrimmedNumber = (value: unknown, decimals = 2, blankWhenZero = false): string => {
     const fixed = formatFixedNumber(value, decimals, blankWhenZero)
     if (!fixed) return ''
     return fixed.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1')
   }
 
-  const formatHours = (value: any, blankWhenZero = false): string =>
+  const formatHours = (value: unknown, blankWhenZero = false): string =>
     formatFixedNumber(value, 1, blankWhenZero)
 
-  const displayText = (value: any, fallback = ''): string => {
+  const displayText = (value: unknown, fallback = ''): string => {
     const text = String(value ?? '').trim()
     return escapeHtml(text || fallback)
   }
 
-  const renderOptionalText = (value: any): string => {
+  const renderOptionalText = (value: unknown): string => {
     const text = String(value ?? '').trim()
     return text ? escapeHtml(text) : '&nbsp;'
   }
 
-  const renderAlignedValue = (
-    value: any,
-    align: 'left' | 'center' | 'right' = 'center',
-  ): string => {
-    const text = String(value ?? '').trim()
-    return `<span style="display:block; text-align:${align};">${text ? escapeHtml(text) : '&nbsp;'}</span>`
-  }
 
-  const renderField = (
-    label: string,
-    value: any,
-    align: 'left' | 'center' | 'right' = 'left',
-    valueFontSize = '0.105in',
-    labelFontSize = '0.09in',
-  ): string => `
-    <table role="presentation" style="width:100%; border-collapse:collapse; border:0; margin:0;">
-      <tr>
-        <td style="border:0; padding:0 0.03in 0.02in 0; white-space:nowrap; font-size:${labelFontSize}; font-style:italic; line-height:1; color:#111111; vertical-align:bottom;">${label ? escapeHtml(label) : '&nbsp;'}</td>
-        <td style="width:100%; border:0; border-bottom:1px solid #111111; padding:0 0.03in 0.02in; font-size:${valueFontSize}; font-weight:700; line-height:1; color:#111111; text-align:${align}; vertical-align:bottom;">${renderOptionalText(value)}</td>
-      </tr>
-    </table>
-  `
 
-  const isMeaningfulLine = (line: any): boolean => {
+  const isMeaningfulLine = (line: DocumentData): boolean => {
     if (!line) return false
 
     const textFields = [
@@ -843,7 +824,7 @@ export function buildTimecardsEmail(payload: {
     )
   }
 
-  const getEmployeeName = (tc: any): string => {
+  const getEmployeeName = (tc: DocumentData): string => {
     const firstName = String(tc?.firstName || '').trim()
     const lastName = String(tc?.lastName || '').trim()
     const fullName = String(tc?.fullName || tc?.employeeName || '').trim()
@@ -853,7 +834,7 @@ export function buildTimecardsEmail(payload: {
     return fullName
   }
 
-  const getWeekEndingLabel = (tc: any): string => {
+  const getWeekEndingLabel = (tc: DocumentData): string => {
     const directWeekEnding = formatDateOnly(tc?.weekEndingDate)
     if (directWeekEnding) return directWeekEnding
 
@@ -876,7 +857,7 @@ export function buildTimecardsEmail(payload: {
     return `${nextDate.getMonth() + 1}/${nextDate.getDate()}/${nextDate.getFullYear()}`
   }
 
-  const getWageLabel = (tc: any): string => {
+  const getWageLabel = (tc: DocumentData): string => {
     const numeric = Number(tc?.employeeWage ?? tc?.wageRate ?? tc?.wage)
     if (Number.isFinite(numeric) && !Number.isNaN(numeric) && numeric !== 0) {
       return `$${numeric.toFixed(2)}`
@@ -886,7 +867,7 @@ export function buildTimecardsEmail(payload: {
   }
 
   const getRegularAndOvertime = (
-    tc: any,
+    tc: DocumentData,
     hoursTotal: number,
   ): { regular: number; overtime: number } => {
     const regularOverride = Number(tc?.regularHoursOverride)
@@ -920,22 +901,22 @@ export function buildTimecardsEmail(payload: {
     { key: 'cost', label: 'C', diffField: 'difC' },
   ] as const
   const cardWidth = scaleLength('5.078in')
-  const singleSheetWidth = scaleLength('5.4in')
-  const doubleSheetWidth = '10.95in'
+
+
   const cardMarkupList = (Array.isArray(payload.timecards) ? payload.timecards : []).map((tc) => {
-    const lines = (Array.isArray(tc?.lines) ? tc.lines : []).filter((line: any) =>
+    const lines = (Array.isArray(tc?.lines) ? tc.lines : []).filter((line: DocumentData) =>
       isMeaningfulLine(line),
     )
 
     const totalHoursByDay = visibleDayKeys.map((key) =>
-      lines.reduce((sum: number, line: any) => sum + (Number(line?.[key]) || 0), 0),
+      lines.reduce((sum: number, line: DocumentData) => sum + (Number(line?.[key]) || 0), 0),
     )
     const computedHoursTotal = totalHoursByDay.reduce((sum, value) => sum + value, 0)
     const hoursTotal = Number(tc?.totals?.hoursTotal) || computedHoursTotal
     const productionTotal =
       Number(tc?.totals?.productionTotal) ||
       lines.reduce(
-        (sum: number, line: any) =>
+        (sum: number, line: DocumentData) =>
           sum +
           (Number(line?.totals?.production) ||
             visibleDayKeys.reduce(
@@ -963,8 +944,8 @@ export function buildTimecardsEmail(payload: {
     const headerFontSize = scaleLength('0.086in')
     const totalFontSize = scaleLength('0.105in')
     const labelFontSize = scaleLength('0.09in')
-    const valueFontSize = scaleLength('0.105in')
-    const valueFontLarge = scaleLength('0.115in')
+
+
     const footerValueFontSize = scaleLength('0.1in')
     const footerBoxFontSize = scaleLength('0.095in')
     const fieldPadX = scaleLength('0.03in')
@@ -1242,7 +1223,7 @@ export function buildTimecardsEmail(payload: {
   `*/
 }
 
-function resolveOrderEmailDate(value: any): Date | null {
+function resolveOrderEmailDate(value: unknown): Date | null {
   try {
     if (!value) return null
     if (typeof value === 'string') {
@@ -1256,30 +1237,20 @@ function resolveOrderEmailDate(value: any): Date | null {
       }
     }
     const dateValue =
-      typeof value?.toDate === 'function'
+      value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function'
         ? value.toDate()
         : value instanceof Date
           ? value
-          : new Date(value)
+          : new Date(value as string | number)
     return Number.isNaN(dateValue.getTime()) ? null : dateValue
   } catch {
     return null
   }
 }
 
-function formatOrderEmailDate(value: any): string {
-  const dateValue = resolveOrderEmailDate(value)
-  if (!dateValue) return 'N/A'
 
-  return dateValue.toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
-}
 
-function getNextThursdayDateValue(reference: any): string {
+function getNextThursdayDateValue(reference: unknown): string {
   const referenceDate = resolveOrderEmailDate(reference)
   if (!referenceDate) return ''
 
@@ -1296,14 +1267,14 @@ function getNextThursdayDateValue(reference: any): string {
   return nextDate.toISOString().slice(0, 10)
 }
 
-function getShopOrderRequestedDeliveryDateValue(order: any): string {
+function getShopOrderRequestedDeliveryDateValue(order: DocumentData): string {
   const explicitDeliveryDate = String(order?.deliveryDate || '').trim()
   if (explicitDeliveryDate) return explicitDeliveryDate
 
   return getNextThursdayDateValue(order?.orderDate || order?.createdAt || order?.updatedAt)
 }
 
-function normalizeShopOrderNumber(value: any): string {
+function normalizeShopOrderNumber(value: unknown): string {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return String(Math.trunc(value))
   }
@@ -1316,15 +1287,15 @@ function normalizeShopOrderNumber(value: any): string {
   return ''
 }
 
-function buildTimestampShopOrderNumber(value: any): string {
+function buildTimestampShopOrderNumber(value: unknown): string {
   try {
     if (!value) return ''
     const dateValue =
-      typeof value?.toDate === 'function'
+      value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function'
         ? value.toDate()
         : value instanceof Date
           ? value
-          : new Date(value)
+          : new Date(value as string | number)
 
     if (Number.isNaN(dateValue.getTime())) return ''
 
@@ -1341,7 +1312,7 @@ function buildTimestampShopOrderNumber(value: any): string {
   }
 }
 
-function getShopOrderDisplayNumber(order: any): string {
+function getShopOrderDisplayNumber(order: DocumentData): string {
   return (
     normalizeShopOrderNumber(order?.orderNumber) ||
     buildTimestampShopOrderNumber(order?.orderDate) ||
@@ -1351,39 +1322,20 @@ function getShopOrderDisplayNumber(order: any): string {
   )
 }
 
-function getShopOrderItemCostCode(
-  item: any,
-  costCodesByCatalogItemId: Record<string, string>,
-): string {
-  const directCostCode = String(item?.costCode || '').trim()
-  if (directCostCode) return directCostCode
 
-  const catalogItemId = String(item?.catalogItemId || '').trim()
-  const catalogCostCode = catalogItemId
-    ? String(costCodesByCatalogItemId[catalogItemId] || '').trim()
-    : ''
-  if (catalogCostCode) return catalogCostCode
 
-  const note = String(item?.note || item?.notes || '').trim()
-  const noteMatch = /^(?:SKU|Cost Code)\s*:\s*(.+)$/i.exec(note)
-  if (!noteMatch?.[1]) return '-'
-
-  const extractedCostCode = noteMatch[1].split(/\s+-\s+\$/)[0]?.trim()
-  return extractedCostCode || '-'
-}
-
-function normalizeShopOrderQuantity(value: any): number {
+function normalizeShopOrderQuantity(value: unknown): number {
   return Math.max(0, Math.floor(Number(value) || 0))
 }
 
-function getShopOrderItemReceivedQuantity(item: any): number {
+function getShopOrderItemReceivedQuantity(item: DocumentData): number {
   return Math.min(
     normalizeShopOrderQuantity(item?.quantity),
     normalizeShopOrderQuantity(item?.receivedQuantity),
   )
 }
 
-function getShopOrderItemBackorderedQuantity(item: any): number {
+function getShopOrderItemBackorderedQuantity(item: DocumentData): number {
   const quantity = normalizeShopOrderQuantity(item?.quantity)
   const receivedQuantity = getShopOrderItemReceivedQuantity(item)
   return Math.min(
@@ -1392,7 +1344,7 @@ function getShopOrderItemBackorderedQuantity(item: any): number {
   )
 }
 
-function getShopOrderItemPendingQuantity(item: any): number {
+function getShopOrderItemPendingQuantity(item: DocumentData): number {
   const quantity = normalizeShopOrderQuantity(item?.quantity)
   return Math.max(
     0,
@@ -1400,18 +1352,9 @@ function getShopOrderItemPendingQuantity(item: any): number {
   )
 }
 
-function getShopOrderStatusLabel(status: any): string {
-  const normalized = String(status || '')
-    .trim()
-    .toLowerCase()
-  if (normalized === 'submitted' || normalized === 'order') return 'Submitted'
-  if (normalized === 'partial') return 'Partial'
-  if (normalized === 'backordered') return 'Backordered'
-  if (normalized === 'received' || normalized === 'receive') return 'Received'
-  return 'Draft'
-}
 
-function escapeHtml(value: any): string {
+
+function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -1420,12 +1363,12 @@ function escapeHtml(value: any): string {
     .replace(/'/g, '&#39;')
 }
 
-function renderEmailText(value: any, fallback = 'N/A'): string {
+function renderEmailText(value: unknown, fallback = 'N/A'): string {
   const text = String(value ?? '').trim()
   return escapeHtml(text || fallback)
 }
 
-function renderOptionalEmailText(value: any): string {
+function renderOptionalEmailText(value: unknown): string {
   const text = String(value ?? '').trim()
   return text ? escapeHtml(text) : '&nbsp;'
 }
@@ -1438,7 +1381,7 @@ function normalizeRootFolderLabel(value: string): string {
     .trim()
 }
 
-function getShopOrderDescriptionSegments(description: any): string[] {
+function getShopOrderDescriptionSegments(description: unknown): string[] {
   return String(description || '')
     .split(' / ')
     .map((segment) => segment.trim())
@@ -1458,7 +1401,7 @@ function shouldStripControlRootLabel(rootLabel: string | null): boolean {
   )
 }
 
-function getJobDisplayLabel(order: any): string {
+function getJobDisplayLabel(order: DocumentData): string {
   const jobCode = String(order?.jobCode || '').trim()
   const jobName = String(order?.jobName || '').trim()
   if (jobCode && jobName) return `${jobName} - ${jobCode}`
@@ -1486,7 +1429,7 @@ interface ShopOrderDocumentModel {
   lines: ShopOrderEmailLine[]
 }
 
-function formatCompactOrderEmailDate(value: any): string {
+function formatCompactOrderEmailDate(value: unknown): string {
   const dateValue = resolveOrderEmailDate(value)
   if (!dateValue) return 'N/A'
 
@@ -1718,7 +1661,7 @@ function renderPrintedShopOrderSection(
 }
 
 function buildShopOrderDocumentModel(
-  order: any,
+  order: DocumentData,
   costCodesByCatalogItemId: Record<string, string> = {},
 ): ShopOrderDocumentModel {
   void costCodesByCatalogItemId
@@ -1737,7 +1680,7 @@ function buildShopOrderDocumentModel(
     String(order?.foremanName || order?.submittedByName || '').trim() || 'Phase 2 Foreman'
 
   const lines: ShopOrderEmailLine[] = items
-    .map((item: any) => {
+    .map((item: DocumentData) => {
       const descriptionSegments = getShopOrderDescriptionSegments(item?.description)
       const rootLabel = descriptionSegments[0] || null
       const remainingSegments = shouldStripControlRootLabel(rootLabel)
@@ -1782,7 +1725,7 @@ function buildShopOrderDocumentModel(
  * Build HTML template for shop order email
  */
 export function buildShopOrderEmail(
-  order: any,
+  order: DocumentData,
   costCodesByCatalogItemId: Record<string, string> = {},
 ): string {
   const model = buildShopOrderDocumentModel(order, costCodesByCatalogItemId)
@@ -1822,7 +1765,7 @@ export function buildShopOrderEmail(
   `
 }
 
-function sanitizeShopOrderPdfFilenamePart(value: any): string {
+function sanitizeShopOrderPdfFilenamePart(value: unknown): string {
   return String(value ?? '')
     .trim()
     .replace(/[\\/:*?"<>|]+/g, '')
@@ -1830,7 +1773,7 @@ function sanitizeShopOrderPdfFilenamePart(value: any): string {
     .slice(0, 80)
 }
 
-export function buildShopOrderPdfFilename(order: any): string {
+export function buildShopOrderPdfFilename(order: DocumentData): string {
   const orderIdentifier =
     sanitizeShopOrderPdfFilenamePart(getShopOrderDisplayNumber(order)) || 'Unnumbered'
   return `Online Shop Order ${orderIdentifier}.pdf`
@@ -1846,7 +1789,7 @@ export interface ShopOrderPdfBuildOptions {
 }
 
 export async function buildShopOrderPdfBuffer(
-  order: any,
+  order: DocumentData,
   costCodesByCatalogItemId: Record<string, string> = {},
   options: ShopOrderPdfBuildOptions = {},
 ): Promise<Buffer> {
@@ -1873,7 +1816,7 @@ export async function buildShopOrderPdfBuffer(
   const scaledColWidths = colWidths.map((width) => width * tableScale)
   const borderColor = '#111111'
 
-  const pdfText = (value: any, fallback = '') => {
+  const pdfText = (value: unknown, fallback = '') => {
     const text = String(value ?? '').trim()
     return text || fallback
   }
@@ -2263,7 +2206,8 @@ export async function sendEmail(options: SendEmailOptions): Promise<void> {
     })
 
     console.log(`[sendEmail] Email sent successfully. Status: ${response.status}`)
-  } catch (error: any) {
+  } catch (cause) {
+    const error = cause as AxiosError
     const failure =
       error instanceof EmailDeliveryError
         ? error
@@ -2298,7 +2242,7 @@ export async function sendDailyLogEmailNotification(
   recipients: string[],
   jobDetails: JobDetails,
   logDate: string,
-  dailyLog?: any,
+  dailyLog?: DocumentData,
 ): Promise<void> {
   const html = buildDailyLogEmail(jobDetails, logDate, dailyLog || {})
   await sendEmail({
@@ -2314,7 +2258,7 @@ export async function sendDailyLogEmailNotification(
  */
 export async function sendShopOrderEmailNotification(
   recipients: string[],
-  order: any,
+  order: DocumentData,
 ): Promise<void> {
   const html = buildShopOrderEmail(order)
   const pdfBuffer = await buildShopOrderPdfBuffer(order)

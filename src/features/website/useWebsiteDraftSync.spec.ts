@@ -16,14 +16,14 @@ function deferred() {
   })
   return { promise, resolve, reject }
 }
-function setup(load = vi.fn(async (): Promise<State> => ({ version: 2, draft: 'Remote' }))) {
+function setup(load = vi.fn<() => Promise<State>>(async (): Promise<State> => ({ version: 2, draft: 'Remote' }))) {
   const scope = ref('project:admin')
   const snapshot = ref('Initial')
   const version = ref(1)
   const ready = ref(true)
   const dirty = ref(false)
   const blocked = ref(false)
-  const apply = vi.fn((state: State) => {
+  const apply = vi.fn<(state: State) => void>((state: State) => {
     snapshot.value = state.draft
     version.value = state.version
   })
@@ -87,7 +87,7 @@ describe('shared website draft revalidation', () => {
 
   it('keeps edits begun while the remote read was in flight', async () => {
     const response = deferred()
-    const state = setup(vi.fn(() => response.promise))
+    const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
     const request = state.sync.check()
     state.snapshot.value = 'Typed while loading'
     state.dirty.value = true
@@ -100,7 +100,7 @@ describe('shared website draft revalidation', () => {
 
   it('checks the snapshot even when a caller has not yet marked an edit dirty', async () => {
     const response = deferred()
-    const state = setup(vi.fn(() => response.promise))
+    const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
     const request = state.sync.check()
     state.snapshot.value = 'Changed snapshot'
     response.resolve({ version: 2, draft: 'Remote' })
@@ -111,7 +111,7 @@ describe('shared website draft revalidation', () => {
 
   it('does not replace an editor that started a save or recovery during the read', async () => {
     const response = deferred()
-    const state = setup(vi.fn(() => response.promise))
+    const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
     const request = state.sync.check()
     state.blocked.value = true
     response.resolve({ version: 2, draft: 'Remote' })
@@ -122,7 +122,7 @@ describe('shared website draft revalidation', () => {
 
   it('does not apply a response across a completed local save, even if a newer remote version exists', async () => {
     const response = deferred()
-    const state = setup(vi.fn(() => response.promise))
+    const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
     const request = state.sync.check()
     state.version.value = 2
     response.resolve({ version: 3, draft: 'Remote after local save' })
@@ -133,7 +133,7 @@ describe('shared website draft revalidation', () => {
   })
 
   it('ignores equal, older, and out-of-order versions and clears a superseded notice', async () => {
-    const load = vi.fn(async (): Promise<State> => ({ version: 5, draft: 'Latest' }))
+    const load = vi.fn<() => Promise<State>>(async (): Promise<State> => ({ version: 5, draft: 'Latest' }))
     const state = setup(load)
     state.dirty.value = true
     await state.sync.check()
@@ -155,7 +155,7 @@ describe('shared website draft revalidation', () => {
 
   it('coalesces focus, visibility, reconnect, polling and manual checks into one request', async () => {
     const response = deferred()
-    const state = setup(vi.fn(() => response.promise))
+    const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
     const request = state.sync.check()
     window.dispatchEvent(new Event('focus'))
     document.dispatchEvent(new Event('visibilitychange'))
@@ -193,7 +193,7 @@ describe('shared website draft revalidation', () => {
 
   it('does not apply when the editor becomes hidden or offline before the response', async () => {
     const response = deferred()
-    const state = setup(vi.fn(() => response.promise))
+    const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
     const request = state.sync.check()
     await Promise.resolve()
     visibility = 'hidden'
@@ -207,7 +207,7 @@ describe('shared website draft revalidation', () => {
   })
 
   it('silently retries transient read failures on a later event', async () => {
-    const load = vi.fn(async (): Promise<State> => ({ version: 2, draft: 'Remote' }))
+    const load = vi.fn<() => Promise<State>>(async (): Promise<State> => ({ version: 2, draft: 'Remote' }))
     load.mockRejectedValueOnce(new Error('Network unavailable'))
     const state = setup(load)
     await state.sync.check()
@@ -223,7 +223,7 @@ describe('shared website draft revalidation', () => {
   it('invalidates old requests across account changes without blocking the new account', async () => {
     const oldResponse = deferred()
     const newResponse = deferred()
-    const load = vi.fn(() => oldResponse.promise).mockImplementationOnce(() => oldResponse.promise)
+    const load = vi.fn<() => Promise<State>>(() => oldResponse.promise).mockImplementationOnce(() => oldResponse.promise)
     const state = setup(load)
     const oldRequest = state.sync.check()
     await Promise.resolve()
@@ -243,7 +243,7 @@ describe('shared website draft revalidation', () => {
 
   it('invalidates a request even when an account changes away and back', async () => {
     const response = deferred()
-    const state = setup(vi.fn(() => response.promise))
+    const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
     const request = state.sync.check()
     await Promise.resolve()
     state.scope.value = ''
@@ -270,7 +270,7 @@ describe('shared website draft revalidation', () => {
     'cleans up events, polling, and in-flight work on %s',
     async (mode) => {
       const response = deferred()
-      const state = setup(vi.fn(() => response.promise))
+      const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
       const request = state.sync.check()
       await Promise.resolve()
       if (mode === 'stop') state.sync.stop()

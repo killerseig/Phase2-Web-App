@@ -12,8 +12,8 @@ import { createTimecardCard, ensureTimecardWeek } from '@/services/timecards'
 import type { EmployeeRecord, TimecardWeekRecord } from '@/types/domain'
 
 vi.mock('@/services/timecards', () => ({
-  createTimecardCard: vi.fn(),
-  ensureTimecardWeek: vi.fn(),
+  createTimecardCard: vi.fn<typeof import("@/services/timecards")["createTimecardCard"]>(),
+  ensureTimecardWeek: vi.fn<typeof import("@/services/timecards")["ensureTimecardWeek"]>(),
 }))
 
 const createTimecardCardMock = vi.mocked(createTimecardCard)
@@ -106,30 +106,30 @@ function mountCreateActions(options: {
     options.targetCreateWeek === undefined ? makeWeek() : options.targetCreateWeek,
   )
   const calls: string[] = []
-  const closeCreateTray = vi.fn(() => {
+  const closeCreateTray = vi.fn<() => void>(() => {
     calls.push('close-tray')
   })
-  const expandAndSelectCard = vi.fn((cardId: string) => {
+  const expandAndSelectCard = vi.fn<(cardId: string) => void>((cardId: string) => {
     calls.push(`expand:${cardId}`)
   })
-  const getNextSortIndexForWeek = vi.fn((weekId: string) => {
+  const getNextSortIndexForWeek = vi.fn<(weekId: string) => number>((weekId: string) => {
     calls.push(`sort-index:${weekId}`)
     return 7
   })
-  const resetCustomCardForm = vi.fn(() => {
+  const resetCustomCardForm = vi.fn<() => void>(() => {
     calls.push('reset-custom')
   })
-  const resetPageAndSaveMessages = vi.fn(() => {
+  const resetPageAndSaveMessages = vi.fn<() => void>(() => {
     calls.push('reset-messages')
   })
-  const scrollCardIntoView = vi.fn((cardId: string) => {
+  const scrollCardIntoView = vi.fn<(cardId: string) => void>((cardId: string) => {
     calls.push(`scroll:${cardId}`)
   })
-  const setCardEditMode = vi.fn((cardId: string, editable: boolean) => {
+  const setCardEditMode = vi.fn<(cardId: string, editable: boolean) => void>((cardId: string, editable: boolean) => {
     calls.push(`edit:${cardId}:${editable}`)
   })
-  const setPageError = vi.fn()
-  const setPageErrorMessage = vi.fn((message: string) => {
+  const setPageError = vi.fn<(error: unknown, fallbackMessage: string) => void>()
+  const setPageErrorMessage = vi.fn<(message: string) => void>((message: string) => {
     calls.push(`error-message:${message}`)
   })
   const actions = useTimecardExportCreateActions({

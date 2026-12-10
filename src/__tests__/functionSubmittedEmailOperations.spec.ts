@@ -24,22 +24,22 @@ function makeRef(id: string, record?: Record<string, unknown>): FakeRef {
 
 function makeTransactionHarness() {
   const transaction = {
-    get: vi.fn(async (ref: FakeRef) => ({
+    get: vi.fn<(ref: FakeRef) => Promise<{ exists: boolean; data: () => Record<string, unknown> | undefined; ref: FakeRef; }>>(async (ref: FakeRef) => ({
       exists: ref.record !== undefined,
       data: () => ref.record,
       ref,
     })),
-    update: vi.fn((ref: FakeRef, payload: Record<string, unknown>) => {
+    update: vi.fn<(ref: FakeRef, payload: Record<string, unknown>) => void>((ref: FakeRef, payload: Record<string, unknown>) => {
       ref.updates.push(payload)
       ref.record = {
-        ...(ref.record || {}),
+        ...ref.record,
         ...payload,
       }
     }),
   }
 
   const db = {
-    runTransaction: vi.fn(async (callback: (tx: typeof transaction) => Promise<SubmittedEmailOperationClaimStatus>) => (
+    runTransaction: vi.fn<(callback: (tx: typeof transaction) => Promise<SubmittedEmailOperationClaimStatus>) => Promise<SubmittedEmailOperationClaimStatus>>(async (callback: (tx: typeof transaction) => Promise<SubmittedEmailOperationClaimStatus>) => (
       callback(transaction)
     )),
   }

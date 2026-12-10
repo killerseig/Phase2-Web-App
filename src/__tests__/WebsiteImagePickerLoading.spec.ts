@@ -2,8 +2,8 @@ import { describe, expect, it, vi, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import WebsiteImagePicker from '@/components/website/WebsiteImagePicker.vue'
 import AppLoadingRegion from '@/components/common/AppLoadingRegion.vue'
-const { command } = vi.hoisted(() => ({ command: vi.fn() }))
-vi.mock('@/services/website', () => ({ websiteCommand: command, websiteError: (error: Error) => error.message, uploadWebsiteImage: vi.fn() }))
+const { command } = vi.hoisted(() => ({ command: vi.fn<(...args: unknown[]) => unknown>() }))
+vi.mock('@/services/website', () => ({ websiteCommand: command, websiteError: (error: Error) => error.message, uploadWebsiteImage: vi.fn<typeof import("@/services/website")["uploadWebsiteImage"]>() }))
 const originalDialogMethods = ['showModal', 'close'].map(key => [key, Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, key)] as const)
 afterEach(() => {
   for (const [key, descriptor] of originalDialogMethods) { if (descriptor) Object.defineProperty(HTMLDialogElement.prototype, key, descriptor); else Reflect.deleteProperty(HTMLDialogElement.prototype, key) }

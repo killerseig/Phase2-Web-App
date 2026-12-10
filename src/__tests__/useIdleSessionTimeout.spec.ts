@@ -9,10 +9,10 @@ import {
 const mocks = vi.hoisted(() => ({
   auth: {
     isAuthenticated: true,
-    signOut: vi.fn(),
+    signOut: vi.fn<(...args: unknown[]) => unknown>(),
   },
   router: {
-    push: vi.fn(),
+    push: vi.fn<(...args: unknown[]) => unknown>(),
   },
 }))
 

@@ -519,14 +519,11 @@ for (const width of [1280, 390]) test(`personal tasks stay editable through fail
   await page.getByRole('button', { name: 'Add task', exact: true }).click()
   await expect(page.getByLabel('Task 1', { exact: true })).toBeFocused()
   await page.getByLabel('Task 1', { exact: true }).fill('Review my plans')
-  if (width === 390) await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
+  await openPhoneNavigation(page, width)
   await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page).toHaveURL(/\/dashboards\/personal/)
-  if (width === 390) {
-    await page.locator('#app-shell-navigation').getByRole('button', { name: 'Close navigation', exact: true }).click()
-    await expect(page.locator('#app-shell-navigation')).not.toBeInViewport()
-  }
+  await closePhoneNavigation(page, width)
   await expect(page.getByLabel('Task 1', { exact: true })).toHaveValue('Review my plans')
   await page.screenshot({ path: test.info().outputPath(`private-tasks-${width}.png`) })
   api.failTaskSave()
@@ -705,7 +702,7 @@ for (const zoomed of [false, true]) test(`free canvas placement preserves gaps, 
   ] })
   await gotoPhase2App(page, '/dashboards/personal', createJobsFixture())
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  if (zoomed) await page.getByRole('button', { name: 'Zoom out', exact: true }).click()
+  await setInitialZoom(page, zoomed)
   const canvas = page.locator('[data-widget-surface="shared-dashboard"]')
   const first = page.locator('[data-widget-id="first"]')
   const secondBefore = await page.locator('[data-widget-id="second"]').boundingBox()
@@ -749,3 +746,18 @@ for (const zoomed of [false, true]) test(`free canvas placement preserves gaps, 
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   expect(api.layouts.get('personal')!.widgets[0]!.placement).toMatchObject({ x: 8, y: 0 })
 })
+
+async function openPhoneNavigation(page: Page, width: number) {
+  if (width === 390) await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
+}
+
+async function closePhoneNavigation(page: Page, width: number) {
+  if (width === 390) {
+    await page.locator('#app-shell-navigation').getByRole('button', { name: 'Close navigation', exact: true }).click()
+    await expect(page.locator('#app-shell-navigation')).not.toBeInViewport()
+  }
+}
+
+async function setInitialZoom(page: Page, zoomed: boolean) {
+  if (zoomed) await page.getByRole('button', { name: 'Zoom out', exact: true }).click()
+}

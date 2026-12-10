@@ -9,13 +9,13 @@ export const notifySecretExpiration = onSchedule(
   async () => {
     try {
       const today = new Date()
-      const currentDateStr = today.toISOString().split('T')[0]
+      const currentDateStr = today.toISOString().split('T', 1)[0]!
       const secretExpirationDate = getGraphSecretExpirationDate()
 
       const expirationDate = new Date(secretExpirationDate)
       const notificationTriggerDate = new Date(expirationDate)
       notificationTriggerDate.setDate(notificationTriggerDate.getDate() - EMAIL.SECRET_NOTIFICATION_DAYS)
-      const notificationTriggerDateStr = notificationTriggerDate.toISOString().split('T')[0]
+      const notificationTriggerDateStr = notificationTriggerDate.toISOString().split('T', 1)[0]!
 
       console.log('[notifySecretExpiration] Today:', currentDateStr)
       console.log('[notifySecretExpiration] Notification trigger date:', notificationTriggerDateStr)
@@ -43,7 +43,7 @@ export const notifySecretExpiration = onSchedule(
 
       const adminEmails = adminSnapshot.docs
         .map((doc) => doc.data().email)
-        .filter((email: any) => email && email.trim().length > 0)
+        .filter((email: unknown): email is string => typeof email === 'string' && email.trim().length > 0)
 
       if (adminEmails.length === 0) {
         console.log('[notifySecretExpiration] No admin emails found')
@@ -57,8 +57,8 @@ export const notifySecretExpiration = onSchedule(
       })
 
       console.log(`[notifySecretExpiration] Notification sent to ${adminEmails.length} admin(s)`)
-    } catch (error: any) {
-      console.error('[notifySecretExpiration] Error:', error?.message || error)
+    } catch (error) {
+      console.error('[notifySecretExpiration] Error:', (error as Error | undefined)?.message || error)
     }
   },
 )

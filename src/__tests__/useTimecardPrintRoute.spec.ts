@@ -22,10 +22,10 @@ function makePayload(overrides: Partial<TimecardPdfExportPayload> = {}): Timecar
 describe('useTimecardPrintRoute', () => {
   it('loads the requested payload, chunks printable pages, and schedules printing', async () => {
     const payload = makePayload()
-    const loadPayload = vi.fn(() => payload)
-    const print = vi.fn()
+    const loadPayload = vi.fn<(exportId?: string) => TimecardPdfExportPayload | null>(() => payload)
+    const print = vi.fn<(...args: unknown[]) => unknown>()
     const scheduledPrint: { callback?: () => void } = {}
-    const schedulePrint = vi.fn((callback: () => void) => {
+    const schedulePrint = vi.fn<(callback: () => void) => void>((callback: () => void) => {
       scheduledPrint.callback = callback
     })
 
@@ -57,10 +57,10 @@ describe('useTimecardPrintRoute', () => {
   })
 
   it('shows the missing-payload message and does not print when no payload exists', async () => {
-    const print = vi.fn()
-    const schedulePrint = vi.fn()
+    const print = vi.fn<(...args: unknown[]) => unknown>()
+    const schedulePrint = vi.fn<(...args: unknown[]) => unknown>()
     const route = useTimecardPrintRoute({
-      loadPayload: vi.fn(() => null),
+      loadPayload: vi.fn<(exportId?: string) => TimecardPdfExportPayload | null>(() => null),
       print,
       query: {},
       schedulePrint,
@@ -77,10 +77,10 @@ describe('useTimecardPrintRoute', () => {
 
   it('does not schedule duplicate prints while a print is pending', async () => {
     const route = useTimecardPrintRoute({
-      loadPayload: vi.fn(() => makePayload()),
-      print: vi.fn(),
+      loadPayload: vi.fn<(exportId?: string) => TimecardPdfExportPayload | null>(() => makePayload()),
+      print: vi.fn<(...args: unknown[]) => unknown>(),
       query: {},
-      schedulePrint: vi.fn(),
+      schedulePrint: vi.fn<(...args: unknown[]) => unknown>(),
     })
 
     await route.loadPrintPayload()

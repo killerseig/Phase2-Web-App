@@ -22,7 +22,7 @@ describe('public website forms', () => {
     expect(publicForm(checked).delivery).toBeUndefined()
     expect(JSON.stringify(publicForm(checked))).not.toContain('manager@example.com')
     form.delivery.subject = 'Subject\r\nBcc: attacker@example.com'
-    expect(() => validateForm(form)).toThrow()
+    expect(() => validateForm(form)).toThrow('Use a single-line email subject.')
     form.delivery.subject = 'Safe'
     form.replyToField = 'message'
     expect(() => validateForm(form)).toThrow(/Reply-To/)
@@ -56,7 +56,7 @@ describe('public website forms', () => {
       { consent: false },
       { to: 'attacker@example.com' },
     ])
-      expect(() => validateFormValues(form, { ...valid, ...patch })).toThrow()
+      expect(() => validateFormValues(form, { ...valid, ...patch })).toThrow(/(?:Choose an available option for Topic\.|Contact permission is required\.|Enter a valid email for Email\.|Message must be filled in and within 5000 characters\.|Name must be filled in and within 500 characters\.|The form changed\. Refresh the page and try again\.)/)
     expect(
       validateFormValues(newWebsiteForm('plain'), {
         name: 'A',

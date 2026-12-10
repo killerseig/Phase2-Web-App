@@ -6,7 +6,7 @@ import { createEmptyNotificationRecipients, createRecipientInputState } from '@/
 describe('useJobCreateForm', () => {
   it('starts with the standard create-job defaults', () => {
     const { createForm, createNotificationRecipients, createRecipientInputs } = useJobCreateForm({
-      clearCreateMessages: vi.fn(),
+      clearCreateMessages: vi.fn<() => void>(),
     })
 
     expect(createForm).toEqual({
@@ -26,7 +26,7 @@ describe('useJobCreateForm', () => {
 
   it('updates individual text fields without mutating other create-form state', () => {
     const { createForm, updateCreateFormField } = useJobCreateForm({
-      clearCreateMessages: vi.fn(),
+      clearCreateMessages: vi.fn<() => void>(),
     })
 
     updateCreateFormField('name', 'Phase 2 Office')
@@ -39,7 +39,7 @@ describe('useJobCreateForm', () => {
   })
 
   it('resets create fields, notification recipients, recipient inputs, and messages', () => {
-    const clearCreateMessages = vi.fn()
+    const clearCreateMessages = vi.fn<() => void>()
     const {
       createForm,
       createNotificationRecipients,

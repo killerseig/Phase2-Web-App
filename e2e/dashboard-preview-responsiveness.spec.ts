@@ -41,31 +41,29 @@ for (const scope of [
   { key: 'role-admin', path: '/dashboards/role-home', chooseJob: true },
   { key: 'all-jobs', path: '/dashboards/job-home/job-1', chooseJob: false },
 ]) {
+  const widgets = [tools]
+  if (scope.key === 'role-admin')
+    widgets.push({
+      id: 'jobs',
+      type: 'jobs',
+      title: 'Jobs',
+      text: '',
+      span: 12,
+      placement: { x: 0, y: 14, w: 24, h: 10 },
+    })
+
   test(`${scope.key} tools follow device width at different zoom and browser sizes`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1600, height: 1000 })
     const api = await mockDashboard(page, true, scope.chooseJob ? null : job)
-    const widgets = [tools]
-    if (scope.key === 'role-admin')
-      widgets.push({
-        id: 'jobs',
-        type: 'jobs',
-        title: 'Jobs',
-        text: '',
-        span: 12,
-        placement: { x: 0, y: 14, w: 24, h: 10 },
-      })
     api.layouts.set(scope.key, {
       version: 1,
       widgets,
       viewport: { ...defaultDashboardViewport(), width: 1600 },
     })
     await gotoPhase2App(page, scope.path, createJobsFixture())
-    if (scope.chooseJob)
-      await page
-        .getByRole('combobox', { name: 'Choose job for tools', exact: true })
-        .selectOption('job-1')
+    await chooseJobForPreview(page, scope.chooseJob)
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
     await check(page, 4, 'block')
     await page.getByRole('button', { name: 'Phone', exact: true }).click()
@@ -112,8 +110,10 @@ test('a narrow nested Job tools widget uses one readable column on a desktop bro
   })
   await gotoPhase2App(page, '/dashboards/job-home/job-1', createJobsFixture())
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(page.locator('[data-widget-id="tools"]')).toBeVisible()
   await check(page, 1, 'none')
   await page.getByRole('button', { name: 'Fit content', exact: true }).click()
+  await expect(page.locator('[data-widget-id="tools"]')).toBeVisible()
   await check(page, 1, 'none')
 })
 
@@ -132,3 +132,10 @@ test('legacy Jobs keeps its existing viewport-responsive launcher and navigation
   await expect(page).toHaveURL(/\/jobs\/job-e2e\/timecards$/)
   await expect(page.getByTestId('timecards-page')).toBeVisible()
 })
+
+async function chooseJobForPreview(page: Page, chooseJob: boolean) {
+  if (chooseJob)
+    await page
+      .getByRole('combobox', { name: 'Choose job for tools', exact: true })
+      .selectOption('job-1')
+}

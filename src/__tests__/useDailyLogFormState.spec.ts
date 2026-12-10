@@ -8,7 +8,7 @@ import { createEmptyDailyLogPayload } from '@/features/dailyLogs/schema'
 import { getE2ENowValue } from '@/testing/e2eRuntime'
 
 vi.mock('@/testing/e2eRuntime', () => ({
-  getE2ENowValue: vi.fn(),
+  getE2ENowValue: vi.fn<typeof import("@/testing/e2eRuntime")["getE2ENowValue"]>(),
 }))
 
 const getE2ENowValueMock = vi.mocked(getE2ENowValue)

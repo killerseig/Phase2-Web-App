@@ -60,7 +60,7 @@ describe('AppIconButton', () => {
   })
 
   it('passes attrs through, merges custom classes, and respects disabled buttons', async () => {
-    const handleClick = vi.fn()
+    const handleClick = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mount(AppIconButton, {
       props: {
         label: 'Remove recipient',
@@ -92,7 +92,7 @@ describe('AppIconButton', () => {
   })
 
   it('passes native click handlers through when enabled', async () => {
-    const handleClick = vi.fn()
+    const handleClick = vi.fn<(...args: unknown[]) => unknown>()
     const wrapper = mount(AppIconButton, {
       props: {
         label: 'Add row',

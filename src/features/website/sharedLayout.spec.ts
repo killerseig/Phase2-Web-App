@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   parseWebsiteHtml,
   reconcileWebsiteHtml,
@@ -47,10 +47,10 @@ describe('shared layout HTML', () => {
       '<div onclick="alert(1)"></div>',
       '<iframe></iframe>',
     ]) {
-      expect(() => parseWebsiteHtml(html, ['nav'], true)).toThrow()
+      expect(() => parseWebsiteHtml(html, ['nav'], true)).toThrow(/(?:Close all HTML elements\.|Keep a reference to every root widget\. Remove widgets in Design mode\.|Reference each root widget once using its existing ID\.|Use quoted HTML attributes\. Event handlers and inline styles are not supported; place styles in CSS\.|Use static HTML elements; scripts, forms, embedded pages, and document tags are not supported\.)/)
     }
-    expect(() => parseWebsiteHtml('<page-content></page-content>', [], false)).toThrow()
-    expect(() => validateJavascript('x'.repeat(20001))).toThrow()
+    expect(() => parseWebsiteHtml('<page-content></page-content>', [], false)).toThrow('Only the site layout can contain one page-content slot.')
+    expect(() => validateJavascript('x'.repeat(20001))).toThrow('Limit JavaScript to 20,000 characters.')
   })
   it('copies page HTML references without modifying the source', () => {
     const section = newSection('text')

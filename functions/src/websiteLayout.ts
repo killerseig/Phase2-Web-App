@@ -1,4 +1,4 @@
-﻿import { validateCustomCode } from './websiteCustom'
+import { validateCustomCode } from './websiteCustom'
 
 export type HtmlNode = {
   tag?: string

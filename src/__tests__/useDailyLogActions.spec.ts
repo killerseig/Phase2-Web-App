@@ -13,11 +13,11 @@ import {
 import type { DailyLogPayload, DailyLogRecord, JobRecord } from '@/types/domain'
 
 vi.mock('@/services/dailyLogs', () => ({
-  createDailyLogRecord: vi.fn(),
-  deleteDailyLogAttachment: vi.fn(),
-  deleteDailyLogRecord: vi.fn(),
-  sendDailyLogEmail: vi.fn(),
-  updateDailyLogRecord: vi.fn(),
+  createDailyLogRecord: vi.fn<typeof import("@/services/dailyLogs")["createDailyLogRecord"]>(),
+  deleteDailyLogAttachment: vi.fn<typeof import("@/services/dailyLogs")["deleteDailyLogAttachment"]>(),
+  deleteDailyLogRecord: vi.fn<typeof import("@/services/dailyLogs")["deleteDailyLogRecord"]>(),
+  sendDailyLogEmail: vi.fn<typeof import("@/services/dailyLogs")["sendDailyLogEmail"]>(),
+  updateDailyLogRecord: vi.fn<typeof import("@/services/dailyLogs")["updateDailyLogRecord"]>(),
 }))
 
 const createDailyLogRecordMock = vi.mocked(createDailyLogRecord)
@@ -130,12 +130,12 @@ function mountActions(
   const visibleLogs = ref<DailyLogRecord[]>(options.visibleLogs ?? [])
   const actionErrors: string[] = []
   const actionInfos: string[] = []
-  const clonePreparedPayload = vi.fn((payload = form.value) => createEmptyDailyLogPayload(payload))
-  const resetForm = vi.fn()
+  const clonePreparedPayload = vi.fn<(payload?: DailyLogPayload) => DailyLogPayload>((payload = form.value) => createEmptyDailyLogPayload(payload))
+  const resetForm = vi.fn<(log?: DailyLogRecord | null) => void>()
   const saveDraftImmediately = vi
     .fn<() => Promise<boolean>>()
     .mockResolvedValue(options.saveDraftResult ?? true)
-  const setSavedPayloadSnapshot = vi.fn()
+  const setSavedPayloadSnapshot = vi.fn<(payload?: DailyLogPayload) => void>()
 
   const actions = useDailyLogActions({
     lastSavedPayload: computed(() => selectedLog.value?.payload ?? form.value),

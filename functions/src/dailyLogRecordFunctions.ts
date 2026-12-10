@@ -1,3 +1,5 @@
+import type { DocumentData } from 'firebase-admin/firestore'
+import { serializeFirestoreRecord } from './utils'
 import { queueFieldSubmission } from './fieldSubmissionQueue'
 import { isDeepStrictEqual } from 'node:util'
 import { createHash } from 'node:crypto'
@@ -132,10 +134,10 @@ function attachmentCreatedAt(value: unknown) {
   return value ?? null
 }
 
-function sanitizePayload(payload: any, dailyLogId: string) {
+function sanitizePayload(payload: DocumentData, dailyLogId: string) {
   const manpowerLines = Array.isArray(payload?.manpowerLines)
     ? payload.manpowerLines
-        .map((line: any) => ({
+        .map((line: DocumentData) => ({
           trade: text(line?.trade),
           count: sanitizeLineCount(line?.count),
           areas: text(line?.areas),
@@ -148,7 +150,7 @@ function sanitizePayload(payload: any, dailyLogId: string) {
 
   const indoorClimateReadings = Array.isArray(payload?.indoorClimateReadings)
     ? payload.indoorClimateReadings
-        .map((reading: any) => ({
+        .map((reading: DocumentData) => ({
           area: text(reading?.area),
           high: text(reading?.high),
           low: text(reading?.low),
@@ -162,7 +164,7 @@ function sanitizePayload(payload: any, dailyLogId: string) {
 
   const attachments = Array.isArray(payload?.attachments)
     ? payload.attachments
-        .map((attachment: any) => {
+        .map((attachment: DocumentData) => {
           const thumbnailUrl = text(attachment?.thumbnailUrl)
           const path = text(attachment?.path)
           const expectedThumbnailPath = expectedDailyLogThumbnailPath(path, dailyLogId)
@@ -354,30 +356,14 @@ async function getDailyLogDoc(dailyLogId: string) {
   return { logRef, logSnap, log, jobId }
 }
 
-function serializeFirestoreValue(value: any): any {
-  if (value === null || value === undefined) return value
-  if (typeof value?.toDate === 'function') {
-    return value.toDate().toISOString()
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => serializeFirestoreValue(entry))
-  }
-  if (typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, serializeFirestoreValue(entry)]),
-    )
-  }
-  return value
-}
-
 function normalizeLogForResponse(doc: QueryDocumentSnapshot | DocumentSnapshot) {
   return {
     id: doc.id,
-    ...serializeFirestoreValue(doc.data() || {}),
+    ...serializeFirestoreRecord(doc.data() || {}),
   }
 }
 
-function getLogSortTimestamp(log: any) {
+function getLogSortTimestamp(log: DocumentData) {
   const submitted = Date.parse(text(log?.submittedAt))
   if (Number.isFinite(submitted)) return submitted
 
@@ -388,7 +374,7 @@ function getLogSortTimestamp(log: any) {
   return Number.isFinite(created) ? created : 0
 }
 
-function sortLogResponses(logs: any[]) {
+function sortLogResponses(logs: DocumentData[]) {
   const rank = (status: unknown) => (text(status) === 'submitted' ? 0 : 1)
 
   return logs

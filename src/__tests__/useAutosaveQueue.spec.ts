@@ -13,7 +13,7 @@ describe('useAutosaveQueue', () => {
   })
 
   it('debounces saves and records the last saved time', async () => {
-    const save = vi.fn().mockResolvedValue(undefined)
+    const save = vi.fn<() => Promise<unknown> | unknown>().mockResolvedValue(undefined)
     const queue = useAutosaveQueue({
       debounceMs: 100,
       save,
@@ -34,7 +34,7 @@ describe('useAutosaveQueue', () => {
   })
 
   it('reschedules pending saves when another change arrives before the debounce expires', async () => {
-    const save = vi.fn().mockResolvedValue(undefined)
+    const save = vi.fn<() => Promise<unknown> | unknown>().mockResolvedValue(undefined)
     const queue = useAutosaveQueue({
       debounceMs: 100,
       save,
@@ -53,7 +53,7 @@ describe('useAutosaveQueue', () => {
   })
 
   it('does not schedule saves while canSave is false', async () => {
-    const save = vi.fn().mockResolvedValue(undefined)
+    const save = vi.fn<() => Promise<unknown> | unknown>().mockResolvedValue(undefined)
     const queue = useAutosaveQueue({
       canSave: () => false,
       debounceMs: 100,
@@ -68,7 +68,7 @@ describe('useAutosaveQueue', () => {
   })
 
   it('clears pending saves before they run', async () => {
-    const save = vi.fn().mockResolvedValue(undefined)
+    const save = vi.fn<() => Promise<unknown> | unknown>().mockResolvedValue(undefined)
     const queue = useAutosaveQueue({
       debounceMs: 100,
       save,
@@ -84,7 +84,7 @@ describe('useAutosaveQueue', () => {
   })
 
   it('captures save errors for background autosaves', async () => {
-    const save = vi.fn().mockRejectedValue(new Error('Network unavailable'))
+    const save = vi.fn<() => Promise<unknown> | unknown>().mockRejectedValue(new Error('Network unavailable'))
     const queue = useAutosaveQueue({
       debounceMs: 100,
       save,

@@ -1,3 +1,4 @@
+import type { DocumentData } from 'firebase-admin/firestore'
 import { FieldValue } from 'firebase-admin/firestore'
 import { randomBytes } from 'node:crypto'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
@@ -22,8 +23,8 @@ interface GalleryAttachment {
 interface EnsureDailyLogGalleryShareInput {
   dailyLogId: string
   jobId: string
-  jobDetails?: any
-  log?: any
+  jobDetails?: DocumentData | null
+  log?: DocumentData
 }
 
 function text(value: unknown): string {
@@ -120,7 +121,7 @@ function serializeDate(value: unknown): string | null {
 }
 
 function getDailyLogAttachments(
-  log: any,
+  log: DocumentData,
   dailyLogId: string,
   bucketName: string,
 ): GalleryAttachment[] {
@@ -139,8 +140,8 @@ function getDailyLogAttachments(
 }
 
 export function buildPublicDailyLogGalleryPayload(
-  jobDetails: any,
-  log: any,
+  jobDetails: DocumentData | null,
+  log: DocumentData,
   dailyLogId = text(log?.id),
   bucketName = storageBucket.name,
 ) {
@@ -227,7 +228,7 @@ function isAllowedDailyLogPath(value: string): boolean {
   return /^dailyLogs\/[^/]+$/.test(value) || /^jobs\/[^/]+\/dailyLogs\/[^/]+$/.test(value)
 }
 
-function dailyLogBelongsToSharedJob(dailyLogPath: string, log: any, jobId: string): boolean {
+function dailyLogBelongsToSharedJob(dailyLogPath: string, log: DocumentData, jobId: string): boolean {
   const storedJobId = text(log?.jobId)
   if (storedJobId) return storedJobId === jobId
 
