@@ -87,6 +87,7 @@ function mountSelectionSync(options: {
       queueOrderMetaSave,
       selectedOrder,
       selectedOrderId,
+      syncUneditedFields: vi.fn<(order: ShopOrderRecord) => void>(),
       shouldHydrateSelectedOrder,
       syncOrderItemNoteDrafts,
     })

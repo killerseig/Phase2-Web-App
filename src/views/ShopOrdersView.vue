@@ -151,6 +151,7 @@ const {
   queueOrderMetaSave,
   saveOrderMetaImmediately,
   shouldHydrateSelectedOrder,
+  syncUneditedFields,
 } = useShopOrderMetaForm({
   canEditSelectedOrder,
   persistOrderMeta,
@@ -240,6 +241,7 @@ const {
   selectedOrder,
   selectedOrderId,
   shouldHydrateSelectedOrder,
+  syncUneditedFields,
   syncOrderItemNoteDrafts,
 })
 

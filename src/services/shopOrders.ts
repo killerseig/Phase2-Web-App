@@ -29,9 +29,17 @@ export interface CreateShopOrderInput {
   deliveryDate: string | null
 }
 
-export interface ShopOrderUpdateInput {
+export interface ShopOrderMetaValues {
   deliveryDate?: string | null
   comments?: string
+}
+
+export interface ShopOrderMetaUpdate extends ShopOrderMetaValues {
+  baseMeta: ShopOrderMetaValues
+}
+
+export interface ShopOrderUpdateInput extends ShopOrderMetaValues {
+  baseMeta?: ShopOrderMetaValues
   items?: ShopOrderItemRecord[]
   baseItems?: ShopOrderItemRecord[]
   status?: ShopOrderStatus
@@ -257,6 +265,7 @@ export async function updateShopOrderRecord(
         orderId: string
         deliveryDate?: string | null
         comments?: string
+        baseMeta?: ShopOrderMetaValues
         baseItems?: ShopOrderItemRecord[]
         items?: ShopOrderItemRecord[]
         status?: ShopOrderStatus
@@ -267,6 +276,7 @@ export async function updateShopOrderRecord(
 
     await callable({
       orderId,
+      ...(input.baseMeta ? { baseMeta: input.baseMeta } : {}),
       ...('deliveryDate' in input ? { deliveryDate: input.deliveryDate } : {}),
       ...('comments' in input ? { comments: input.comments } : {}),
       ...(input.baseItems ? { baseItems: sanitizeShopOrderItems(input.baseItems) } : {}),

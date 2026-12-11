@@ -362,18 +362,24 @@ export const updateShopOrderRecordCallable = onCall(async (request) => {
       throw new HttpsError('failed-precondition', 'Submitted shop orders cannot be changed by field users.')
     }
 
-    const payload: Record<string, unknown> = {
-      updatedAt: FieldValue.serverTimestamp(),
-      updatedByUserId: user.uid,
-    }
+    const payload: Record<string, unknown> = {}
 
     if (order.status !== 'draft' && order.status !== 'submitted') payload.status = 'draft'
-    if ('deliveryDate' in request.data) {
-      payload.deliveryDate = textOrNull(request.data?.deliveryDate)
-    }
-
-    if ('comments' in request.data) {
-      payload.comments = text(request.data?.comments)
+    for (const field of ['deliveryDate', 'comments'] as const) {
+      if (!(field in request.data)) continue
+      const normalize = field === 'deliveryDate' ? textOrNull : text
+      const value = normalize(request.data[field])
+      const current = normalize(order[field])
+      if (current === value) continue
+      const base = request.data.baseMeta
+      if (!base || typeof base !== 'object' || !Object.prototype.hasOwnProperty.call(base, field)) {
+        throw new HttpsError('failed-precondition', 'Refresh this tab before editing order details.')
+      }
+      if (normalize(base[field]) !== current) {
+        const label = field === 'comments' ? 'comments' : 'delivery date'
+        throw new HttpsError('aborted', `Another person changed the ${label}. Copy your edit, then refresh to review their change.`)
+      }
+      payload[field] = value
     }
 
     if ('items' in request.data) {
@@ -395,7 +401,9 @@ export const updateShopOrderRecordCallable = onCall(async (request) => {
       }
     }
 
-    tx.update(orderRef, payload)
+    if (Object.keys(payload).length) {
+      tx.update(orderRef, { ...payload, updatedAt: FieldValue.serverTimestamp(), updatedByUserId: user.uid })
+    }
     return { success: true }
   })
 })

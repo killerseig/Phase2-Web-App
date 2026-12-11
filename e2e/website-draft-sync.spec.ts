@@ -92,7 +92,8 @@ async function openSavedEditor(page: Page) {
   })
 }
 
-async function returnToEditor(page: Page, event: 'focus' | 'visibilitychange') {
+async function returnToEditor(page: Page, event: 'focus' | 'visibilitychange', version: number) {
+  await page.evaluate(value => window.dispatchEvent(new CustomEvent('phase2-test-draft-version', { detail: value })), version)
   await page.evaluate((eventName) => {
     if (eventName === 'focus') window.dispatchEvent(new Event('focus'))
     else document.dispatchEvent(new Event('visibilitychange'))
@@ -120,7 +121,7 @@ test('an untouched initial editor refreshes the shared draft despite materialize
   expect(api.saves).toHaveLength(0)
   api.changeHeading('home', 'Shared content updates without a preliminary save')
 
-  await returnToEditor(page, 'focus')
+  await returnToEditor(page, 'focus', api.version())
 
   await expect(hero).toHaveText('Shared content updates without a preliminary save')
   await expect(page.getByRole('button', { name: 'Load latest draft', exact: true })).toHaveCount(0)
@@ -140,7 +141,7 @@ for (const event of ['focus', 'visibilitychange'] as const) {
     const saves = api.saves.length
     api.changeHeading('company', 'Company updated by another admin')
 
-    await returnToEditor(page, event)
+    await returnToEditor(page, event, api.version())
 
     await expect.poll(api.loads).toBeGreaterThan(loads)
     await expect(hero).toHaveText('Company updated by another admin')
@@ -165,7 +166,7 @@ test('shared draft updates preserve local edits until the user confirms loading 
   const field = await editHero(page, 'Keep my unsaved headline')
   api.changeHeading('home', 'Headline saved by another admin')
 
-  await returnToEditor(page, 'focus')
+  await returnToEditor(page, 'focus', api.version())
 
   await expect(page.getByText('A newer shared draft is available', { exact: false })).toBeVisible()
   await expect(field).toHaveValue('Keep my unsaved headline')
@@ -198,7 +199,7 @@ test('a delayed shared draft response cannot overwrite edits made while it is lo
   await openSavedEditor(page)
   api.changeHeading('home', 'Remote headline already on the way')
   api.holdNextLoad()
-  await returnToEditor(page, 'focus')
+  await returnToEditor(page, 'focus', api.version())
   await expect.poll(api.held).toBe(true)
   try {
     const field = await editHero(page, 'Typed while the shared draft was loading')

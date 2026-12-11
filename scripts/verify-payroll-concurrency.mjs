@@ -104,6 +104,19 @@ try {
   const putItems = (index, baseItems, items) => as(index, updateShopOrderRecordCallable, { orderId, baseItems, items })
   await Promise.all([putItems(0, [], [drywall]), putItems(1, [], [screws])])
   const order = db.doc('shopOrders/' + orderId)
+  const putMeta = (index, changes) => as(index, updateShopOrderRecordCallable, { orderId, ...changes })
+  const date = { deliveryDate: '2026-12-17', baseMeta: { deliveryDate: null } }
+  const comment = { comments: 'South gate', baseMeta: { comments: '' } }
+  await Promise.all([putMeta(0, date), putMeta(1, comment)])
+  const merged = await order.get()
+  assert.equal(merged.get('deliveryDate'), date.deliveryDate)
+  assert.equal(merged.get('comments'), comment.comments)
+  await putMeta(1, comment)
+  const retriedOrder = await order.get()
+  assert.ok(retriedOrder.updateTime.isEqual(merged.updateTime))
+  await assert.rejects(putMeta(1, { comments: 'West gate', baseMeta: { comments: '' } }), /Another person/)
+  await assert.rejects(putMeta(1, { comments: 'Old tab', deliveryDate: null }), /Refresh/)
+  console.log('PASS: concurrent order details merged, stale writes blocked, duplicate save made zero writes.')
   const rows = (await order.get()).get('items')
   assert.deepEqual(rows.map(item => item.id), ['drywall', 'screws'])
   await putItems(0, rows, [{ ...rows[0], quantity: 3 }, rows[1]])
@@ -134,8 +147,9 @@ try {
     assert.match(await queuedFieldEmailStatus(kind, id), /in progress/)
     const key = kind + '-' + id
     let sent = 0
-    const send = async (...args) => {
-      assert.deepEqual(args, [kind, id, jobId, ids[0]])
+    const send = async (sentKind, sentId, sentJob, sentUser, beforeSend) => {
+      assert.deepEqual([sentKind, sentId, sentJob, sentUser], [kind, id, jobId, ids[0]])
+      await beforeSend()
       sent += 1
       return { message: 'Synthetic delivery accepted' }
     }

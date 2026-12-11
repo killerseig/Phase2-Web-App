@@ -12,6 +12,7 @@ type UseShopOrderSelectionSyncOptions = {
     order: ShopOrderRecord,
     previousOrder: ShopOrderRecord | null,
   ) => boolean
+  syncUneditedFields: (order: ShopOrderRecord) => void
   orderMetaForm: OrderMetaFormState
   orders: WritableRef<ShopOrderRecord[]>
   queueOrderMetaSave: () => void
@@ -36,6 +37,7 @@ export function useShopOrderSelectionSync({
   selectedOrder,
   selectedOrderId,
   shouldHydrateSelectedOrder,
+  syncUneditedFields,
   syncOrderItemNoteDrafts,
 }: UseShopOrderSelectionSyncOptions) {
   function selectOrder(orderId: string) {
@@ -78,6 +80,8 @@ export function useShopOrderSelectionSync({
         if (ensureFreshDraftDeliveryDate(order)) {
           queueOrderMetaSave()
         }
+      } else {
+        syncUneditedFields(order)
       }
     },
     { immediate: true },

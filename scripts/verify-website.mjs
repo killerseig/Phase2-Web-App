@@ -10,6 +10,7 @@ import {
   connectFirestoreEmulator,
   doc,
   getDoc,
+  onSnapshot,
   setDoc,
   terminate,
 } from 'firebase/firestore'
@@ -44,8 +45,13 @@ const {
   validateDashboardWidgets,
 } = require('../functions/lib/dashboardFunctions.js')
 const clients = []
-const call = (user, action, data = {}) =>
-  websiteBuilder.run({ auth: user ? { uid: user.uid } : undefined, data: { action, ...data } })
+const call = async (user, action, data = {}) => {
+  const result = await websiteBuilder.run({ auth: user ? { uid: user.uid } : undefined, data: { action, ...data } })
+  if (['save', 'restoreRevision', 'restore', 'publish', 'unpublish'].includes(action)) {
+    assert.deepEqual((await db.doc('websiteDraftVersions/current').get()).data(), { version: result.version })
+  }
+  return result
+}
 const publicApp = require('express')()
 publicApp.use(require('express').json())
 publicApp.post('/published', getPublishedWebsite)
@@ -103,6 +109,12 @@ try {
     await reject(() => dashboard(actor, 'save', 'role', { widgets: [], version: 0 }))
   }
   const foreman = actors[3]
+  const signal = 'websiteDraftVersions/current'
+  await getDoc(doc(admin.firestore, signal))
+  await reject(() => setDoc(doc(admin.firestore, signal), { version: 99 }))
+  for (const actor of actors.filter(Boolean)) {
+    await reject(() => getDoc(doc(actor.firestore, signal)))
+  }
   const peer = await client('foreman')
   const personal = await dashboard(foreman, 'load')
   assert.equal(personal.canEdit, true)
@@ -1383,10 +1395,50 @@ try {
   assert.ok((await call(admin, 'comparePublished', { version: savedLarge.version, site: large })).total)
   await reject(() => call(admin, 'save', { version: beforeLarge.version, site: minimal }), /aborted/)
   await reject(() => call(admin, 'save', { version: savedLarge.version, site: { ...normalized, name: normalized.name + 'x' } }), /invalid-argument/)
-  const liveLarge = await call(admin, 'publish', { version: savedLarge.version })
+  const versions = []
+  let received
+  const nextVersion = new Promise(resolve => { received = resolve })
+  const unsubscribe = onSnapshot(doc(admin.firestore, signal), snap => {
+    versions.push(snap.data()?.version)
+    if (versions.includes(savedLarge.version + 1)) received()
+  })
+  let liveLarge
+  let timeout
+  try {
+    liveLarge = await call(admin, 'publish', { version: savedLarge.version })
+    await Promise.race([nextVersion, new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new Error('Missing draft version notification')), 10000)
+    })])
+  } finally {
+    clearTimeout(timeout)
+    unsubscribe()
+  }
   assert.equal((await publicSite()).site.pages.length, 7)
   assert.equal((await legacyPublicSiteRead()).site.name, large.name)
   assert.ok((await (await fetch(htmlUrl + '/contact', { headers: { Accept: 'text/html' } })).text()).includes('contact verified'))
+  const getAll = db.getAll
+  let contentReads = 0
+  db.getAll = function (...refs) {
+    contentReads += refs.filter(ref => ref.path?.includes('/contentParts/')).length
+    return getAll.apply(this, refs)
+  }
+  try {
+    const formatTags = []
+    for (const accept of ['application/json', 'text/html']) {
+      const baseline = await fetch(htmlUrl, { headers: { Accept: accept } })
+      assert.equal(baseline.status, 200)
+      formatTags.push(baseline.headers.get('etag'))
+      await baseline.arrayBuffer()
+      assert.ok(contentReads > 0)
+      contentReads = 0
+      const cached = await fetch(htmlUrl, { headers: { Accept: accept, 'If-None-Match': baseline.headers.get('etag') } })
+      assert.equal(cached.status, 304)
+      assert.equal(contentReads, 0)
+    }
+    assert.notEqual(...formatTags)
+  } finally {
+    db.getAll = getAll
+  }
   const savedSmall = await call(admin, 'save', { version: liveLarge.version, site: minimal })
   const newLive = await call(admin, 'publish', { version: savedSmall.version })
   const rolledBack = await call(admin, 'restore', { version: newLive.version })

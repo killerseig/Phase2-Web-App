@@ -1,9 +1,8 @@
 import {
   cloneSortedShopOrderItems,
   getSortedShopOrderItems,
-  type OrderMetaFormState,
 } from '@/features/shopOrders/viewHelpers'
-import { updateShopOrderRecord } from '@/services/shopOrders'
+import { updateShopOrderRecord, type ShopOrderMetaUpdate } from '@/services/shopOrders'
 import type { ShopOrderItemRecord, ShopOrderRecord } from '@/types/domain'
 import type { ReadonlyRef, WritableRef } from '@/types/reactivity'
 import { normalizeError } from '@/utils/normalizeError'
@@ -44,19 +43,12 @@ export function useShopOrderPersistence({
     }
   }
 
-  async function persistOrderMeta(orderId: string, form: OrderMetaFormState) {
+  async function persistOrderMeta(orderId: string, changes: ShopOrderMetaUpdate) {
     const endMutation = beginMutation()
     setActionError('')
 
     try {
-      await updateShopOrderRecord(
-        orderId,
-        {
-          deliveryDate: form.deliveryDate,
-          comments: form.comments,
-        },
-        getActor(),
-      )
+      await updateShopOrderRecord(orderId, changes, getActor())
       setActionInfo('Order details saved.')
       return true
     } catch (error) {

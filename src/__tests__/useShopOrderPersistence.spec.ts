@@ -106,6 +106,7 @@ describe('useShopOrderPersistence', () => {
     const { actionErrors, actionInfos, persistence } = mountPersistence()
 
     await expect(persistence.persistOrderMeta('order-1', {
+      baseMeta: { comments: '', deliveryDate: null },
       comments: 'Updated delivery note',
       deliveryDate: '2026-07-23',
     })).resolves.toBe(true)
@@ -113,7 +114,8 @@ describe('useShopOrderPersistence', () => {
     expect(updateShopOrderRecordMock).toHaveBeenCalledWith(
       'order-1',
       {
-        comments: 'Updated delivery note',
+        baseMeta: { comments: '', deliveryDate: null },
+      comments: 'Updated delivery note',
         deliveryDate: '2026-07-23',
       },
       { userId: 'user-1', displayName: 'CJ Blanchard' },
@@ -127,6 +129,7 @@ describe('useShopOrderPersistence', () => {
     const { actionErrors, actionInfos, itemActionLoading, persistence } = mountPersistence()
 
     await expect(persistence.persistOrderMeta('order-1', {
+      baseMeta: { comments: '', deliveryDate: null },
       comments: 'Updated delivery note',
       deliveryDate: '2026-07-23',
     })).resolves.toBe(false)
