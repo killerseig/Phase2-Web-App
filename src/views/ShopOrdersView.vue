@@ -165,6 +165,7 @@ const {
   prepareOrderMetaNavigation,
   saveOrderMetaImmediately,
   shouldHydrateSelectedOrder,
+  syncUneditedFields,
 } = useShopOrderMetaForm({
   canEditSelectedOrder,
   getContextEpoch: navigationContext,
@@ -258,6 +259,7 @@ const {
   selectedOrder,
   selectedOrderId,
   shouldHydrateSelectedOrder,
+  syncUneditedFields,
   syncOrderItemNoteDrafts,
 })
 

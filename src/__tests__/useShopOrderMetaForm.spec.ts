@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useShopOrderMetaForm } from '@/features/shopOrders/useShopOrderMetaForm'
-import type { OrderMetaFormState } from '@/features/shopOrders/viewHelpers'
+import type { ShopOrderMetaUpdate } from '@/services/shopOrders'
 import type { ShopOrderRecord } from '@/types/domain'
 
 function makeOrder(overrides: Partial<ShopOrderRecord> = {}): ShopOrderRecord {
@@ -34,7 +34,7 @@ function mountMetaForm(options: {
   const actionInfos: string[] = []
   const persistOrderMeta = vi.fn<(
     orderId: string,
-    form: OrderMetaFormState,
+    form: ShopOrderMetaUpdate,
   ) => Promise<boolean>>().mockResolvedValue(true)
 
   const metaForm = useShopOrderMetaForm({
@@ -112,6 +112,18 @@ describe('useShopOrderMetaForm', () => {
       makeOrder({ id: 'order-2', comments: 'Different order' }),
       selected,
     )).toBe(true)
+  })
+
+  it('saves only the edited field and preserves changes received from a second foreman', async () => {
+    const { metaForm, persistOrderMeta } = mountMetaForm()
+    metaForm.applySelectedOrderToForm(makeOrder())
+    metaForm.orderMetaForm.comments = 'Unload at the side gate'
+    metaForm.syncUneditedFields(makeOrder({ deliveryDate: '2026-06-18' }))
+    await expect(metaForm.saveOrderMetaImmediately()).resolves.toBe(true)
+    expect(metaForm.orderMetaForm.deliveryDate).toBe('2026-06-18')
+    expect(persistOrderMeta).toHaveBeenCalledExactlyOnceWith('order-1', {
+      comments: 'Unload at the side gate', baseMeta: { comments: 'Initial comments' },
+    })
   })
 
   it('validates delivery date before saving metadata', async () => {

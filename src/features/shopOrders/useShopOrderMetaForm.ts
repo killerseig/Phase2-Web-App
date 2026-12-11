@@ -9,13 +9,14 @@ import {
   serializeOrderMetaRecord,
   type OrderMetaFormState,
 } from '@/features/shopOrders/viewHelpers'
+import type { ShopOrderMetaUpdate } from '@/services/shopOrders'
 import type { ShopOrderRecord } from '@/types/domain'
 import type { ReadonlyRef } from '@/types/reactivity'
 
 interface UseShopOrderMetaFormOptions {
   canEditSelectedOrder: ReadonlyRef<boolean>
   getContextEpoch?: () => number
-  persistOrderMeta: (orderId: string, form: OrderMetaFormState) => Promise<boolean>
+  persistOrderMeta: (orderId: string, changes: ShopOrderMetaUpdate) => Promise<boolean>
   selectedOrder: ReadonlyRef<ShopOrderRecord | null>
   setActionError: (message: string) => void
   setActionInfo: (message: string) => void
@@ -32,7 +33,10 @@ export function useShopOrderMetaForm({
   const orderMetaForm = reactive<OrderMetaFormState>(createEmptyOrderMetaFormState())
   const hydratingOrderMetaForm = ref(false)
   const lastHydratedOrderId = ref<string | null>(null)
-  const lastSavedOrderMetaSignature = ref('')
+  const savedForm = reactive<OrderMetaFormState>(createEmptyOrderMetaFormState())
+  const lastSavedOrderMetaSignature = computed(() => serializeOrderMetaForm(savedForm))
+  let savedDate: string | null = null
+  const fields = ['comments', 'deliveryDate'] as const
   let orderMetaSaveTimer: ReturnType<typeof setTimeout> | null = null
   let activeSave: Promise<boolean> | null = null
   let contextVersion = 0
@@ -53,7 +57,8 @@ export function useShopOrderMetaForm({
     lastHydratedOrderId.value = order?.id ?? null
 
     hydrateOrderMetaFormState(orderMetaForm, order)
-    lastSavedOrderMetaSignature.value = serializeOrderMetaForm(orderMetaForm)
+    Object.assign(savedForm, orderMetaForm)
+    savedDate = order?.deliveryDate ?? null
     hydratingOrderMetaForm.value = false
   }
 
@@ -105,12 +110,25 @@ export function useShopOrderMetaForm({
     if (nextSignature === lastSavedOrderMetaSignature.value) return true
 
     const snapshot = { ...orderMetaForm }
+    const changes: ShopOrderMetaUpdate = { baseMeta: {} }
+    if (snapshot.comments.trim() !== savedForm.comments.trim()) {
+      changes.comments = snapshot.comments.trim()
+      changes.baseMeta.comments = savedForm.comments.trim()
+    }
+    if (snapshot.deliveryDate.trim() !== savedForm.deliveryDate.trim()) {
+      changes.deliveryDate = snapshot.deliveryDate.trim()
+      changes.baseMeta.deliveryDate = savedDate
+    }
     savingOrderMeta.value = true
     const saving = (async () => {
       try {
-        const saved = await persistOrderMeta(selectedOrder.value!.id, snapshot)
+        const saved = await persistOrderMeta(selectedOrder.value!.id, changes)
         if (saved && !disposed && selectedOrder.value?.id === orderId && contextVersion === version) {
-          lastSavedOrderMetaSignature.value = nextSignature
+          if (changes.comments !== undefined) savedForm.comments = changes.comments
+          if (changes.deliveryDate !== undefined) {
+            savedDate = changes.deliveryDate
+            savedForm.deliveryDate = snapshot.deliveryDate
+          }
         }
         return saved && !disposed && selectedOrder.value?.id === orderId && contextVersion === version
       } finally { savingOrderMeta.value = false }
@@ -150,6 +168,16 @@ export function useShopOrderMetaForm({
     return nextOrderId !== previousOrderId || nextOrderId !== lastHydratedOrderId.value
   }
 
+  function syncUneditedFields(order: ShopOrderRecord) {
+    const incoming = createEmptyOrderMetaFormState()
+    hydrateOrderMetaFormState(incoming, order)
+    for (const field of fields) {
+      if (orderMetaForm[field].trim() !== savedForm[field].trim()) continue
+      orderMetaForm[field] = savedForm[field] = incoming[field]
+      if (field === 'deliveryDate') savedDate = order.deliveryDate
+    }
+  }
+
   function shouldHydrateSelectedOrder(order: ShopOrderRecord, previousOrder: ShopOrderRecord | null) {
     if (hasSelectedOrderChanged(order, previousOrder)) return true
 
@@ -182,5 +210,6 @@ export function useShopOrderMetaForm({
     savingOrderMeta,
     saveOrderMetaImmediately,
     shouldHydrateSelectedOrder,
+    syncUneditedFields,
   }
 }

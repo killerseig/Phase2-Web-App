@@ -126,6 +126,7 @@ import { useWebsiteHistory } from '@/features/website/useWebsiteHistory'
 import { useWebsiteGrid } from '@/features/website/useWebsiteGrid'
 import { starterFromDraft, backupBeforeStarter } from '@/features/website/starterImport'
 import { useWebsiteAutosave } from '@/features/website/useWebsiteAutosave'
+import { subscribeWebsiteDraftVersion } from '@/services/website'
 import { useWebsiteDraftSync } from '@/features/website/useWebsiteDraftSync'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -1525,14 +1526,14 @@ const recovery = computed(
     autosave.recoveries.value.find((entry) => entry.key === recoveryKey.value) ||
     autosave.recoveries.value[0],
 )
-let loadedServer = false
+const loadedServer = ref(false)
 let loadedSnapshot = ''
 let loadedVersion = 0
 const { load, command, capture: captureWebsiteContext } = useWebsiteCommands({
  scope: () => websiteScope.value,
  cancelConfirmation: () => confirmation.value?.cancel(),
  onInvalidated() {
-   loadedServer = false; loadedSnapshot = ''; loadedVersion = 0
+   loadedServer.value = false; loadedSnapshot = ''; loadedVersion = 0
    recoveryKey.value = ''; starterConfirmation.value = false
    uploading.value = false
    runningCode.value = false; codePreviewSite.value = undefined
@@ -1541,7 +1542,7 @@ const { load, command, capture: captureWebsiteContext } = useWebsiteCommands({
  },
  site, locked, dirty, cssError, publishBlocked, loading, busy, saving, error, message, saved, version, starterReview, publishedAt, hasPrevious, homePageId, selectedPage, selectedSection, history, autosave, canDiscard, fitView,
  confirm: (request, trigger) => confirmation.value?.ask(request, trigger),
- onLoaded(value) { loadedSnapshot = JSON.stringify(site.value); loadedVersion = value; loadedServer = true },
+ onLoaded(value) { loadedSnapshot = JSON.stringify(site.value); loadedVersion = value; loadedServer.value = true },
  onRestored(value) { loadedSnapshot = draftSnapshot.value; loadedVersion = value },
 })
 
@@ -1549,7 +1550,7 @@ const draftSync = useWebsiteDraftSync({
   scope: () => websiteScope.value,
   snapshot: draftSnapshot,
   version,
-  ready: () => loadedServer && autosave.ready.value && !loading.value,
+  ready: () => loadedServer.value && autosave.ready.value && !loading.value,
   // Materialized editor defaults are not user edits. Once the server version
   // changes, the older load baseline must not excuse an intentional Undo.
   dirty: () =>
@@ -1570,6 +1571,7 @@ const draftSync = useWebsiteDraftSync({
     !!document.activeElement?.closest(
       'input, textarea, select, [contenteditable], dialog[open], [role="dialog"]',
     ),
+  subscribe: subscribeWebsiteDraftVersion,
   load: () => websiteCommand('load'),
   apply: applySharedDraft,
 })
@@ -1674,7 +1676,7 @@ async function recoverDraft(trigger?: Event) {
   history.reset(withWebsiteDefaults(record.draft))
   saved.value = record.saved
   version.value = record.version
-  autosave.conflict.value = loadedServer && serverVersion !== record.version
+  autosave.conflict.value = loadedServer.value && serverVersion !== record.version
   autosave.problem.value = autosave.conflict.value
     ? 'The online draft changed since this recovery copy. Automatic saving is paused. Download your recovery copy before reloading the latest draft to review it.'
     : ''

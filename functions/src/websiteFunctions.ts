@@ -196,6 +196,7 @@ export const websiteBuilder = onCall({ memory: '512MiB', timeoutSeconds: 60 }, a
     async function recordActivity(nextDraft?: WebsiteSite) {
       const oldEvents = await transaction.get(activity.orderBy('version', 'desc').limit(51))
       const changes = nextDraft ? compareWebsites(snapshot.draft, nextDraft) : undefined
+      transaction.set(db.doc('websiteDraftVersions/current'), { version })
       transaction.set(activity.doc(`event-${version}`), {
         version,
         savedAt: now,
@@ -364,9 +365,18 @@ const publishedWebsiteHtml = onRequest({ cors: true }, async (request, response)
   response.set('Cache-Control', 'no-cache').set('X-Content-Type-Options', 'nosniff').set('Vary', 'Accept')
   if (!['GET', 'HEAD', 'POST'].includes(request.method)) { response.status(405).send('Method not allowed.'); return }
   try {
-    const snapshot = (await published.get()).data(), site = snapshot?.site ? canonicalPublicSite(snapshot.site as WebsiteSite) : null
-    if (site) assertPublic(site)
-    const version = site ? snapshot?.version || publicVersion(site, Number(snapshot?.publishedAt || 0)) : null
+    const snapshot = (await published.get()).data()
+    function loadPublicSite() {
+      if (!snapshot?.site) return null
+      const site = canonicalPublicSite(snapshot.site as WebsiteSite)
+      assertPublic(site)
+      return site
+    }
+    // Older publications have no stored version and must derive it from their content.
+    const legacySite = snapshot?.site && !snapshot.version ? loadPublicSite() : null
+    const version = snapshot?.site
+      ? snapshot.version || publicVersion(legacySite!, Number(snapshot.publishedAt || 0))
+      : null
     const requestedVersion = request.query.v
     if (requestedVersion !== undefined && requestedVersion !== version) { response.set('Cache-Control', 'no-store').status(410).send('Published version unavailable.'); return }
     const html = request.method !== 'POST' && (request.query.format === 'html' || (request.query.format !== 'json' && String(request.headers.accept || '').includes('text/html')))
@@ -379,6 +389,7 @@ const publishedWebsiteHtml = onRequest({ cors: true }, async (request, response)
     const etag = '"' + (version || 'unpublished') + (html ? '-' + slug + '-' + publicRendererId() : '') + '"'
     response.set('ETag', etag)
     if (request.method !== 'POST' && request.headers['if-none-match'] === etag) { response.status(304).end(); return }
+    const site = legacySite || loadPublicSite()
     if (!html) { response.json({ result: { site: request.method === 'POST' && site ? legacyPublicSite(site) : site, version } }); return }
     if (!site || !version) { response.redirect(302, '/login'); return }
     if (isReservedPublicSlug(slug) || !/^[a-z0-9-]+$/.test(slug) || !site.pages.some(page => page.slug === slug)) { response.status(404).type('html').send('<h1>Page not found</h1><a href="/">Home</a>'); return }

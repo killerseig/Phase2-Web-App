@@ -10,6 +10,7 @@ import {
   connectFirestoreEmulator,
   doc,
   getDoc,
+  onSnapshot,
   setDoc,
   terminate,
 } from 'firebase/firestore'
@@ -44,8 +45,13 @@ const {
   validateDashboardWidgets,
 } = require('../functions/lib/dashboardFunctions.js')
 const clients = []
-const call = (user, action, data = {}) =>
-  websiteBuilder.run({ auth: user ? { uid: user.uid } : undefined, data: { action, ...data } })
+const call = async (user, action, data = {}) => {
+  const result = await websiteBuilder.run({ auth: user ? { uid: user.uid } : undefined, data: { action, ...data } })
+  if (['save', 'restoreRevision', 'restore', 'publish', 'unpublish'].includes(action)) {
+    assert.deepEqual((await db.doc('websiteDraftVersions/current').get()).data(), { version: result.version })
+  }
+  return result
+}
 const publicApp = require('express')()
 publicApp.use(require('express').json())
 publicApp.post('/published', getPublishedWebsite)
@@ -103,6 +109,12 @@ try {
     await reject(() => dashboard(actor, 'save', 'role', { widgets: [], version: 0 }))
   }
   const foreman = actors[3]
+  const signal = 'websiteDraftVersions/current'
+  await getDoc(doc(admin.firestore, signal))
+  await reject(() => setDoc(doc(admin.firestore, signal), { version: 99 }))
+  for (const actor of actors.filter(Boolean)) {
+    await reject(() => getDoc(doc(actor.firestore, signal)))
+  }
   const peer = await client('foreman')
   const personal = await dashboard(foreman, 'load')
   assert.equal(personal.canEdit, true)
@@ -1337,7 +1349,22 @@ try {
   ] }
   let liveState = await call(admin, 'load')
   let savedState = await call(admin, 'save', { version: liveState.version, site: minimal })
-  let publishedState = await call(admin, 'publish', { version: savedState.version })
+  let received
+  const notification = new Promise(resolve => { received = resolve })
+  const unsubscribe = onSnapshot(doc(admin.firestore, signal), snap => {
+    if (snap.data()?.version === savedState.version + 1) received()
+  })
+  let timeout
+  let publishedState
+  try {
+    publishedState = await call(admin, 'publish', { version: savedState.version })
+    await Promise.race([notification, new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new Error('Missing draft version notification')), 10000)
+    })])
+  } finally {
+    clearTimeout(timeout)
+    unsubscribe()
+  }
   assert.equal((await fetch(htmlUrl + '/removed', { headers: { Accept: 'text/html' } })).status, 200)
   const originalVersion = (await publicSite()).version
   const changed = { ...minimal, name: 'Changed publication', pages: [minimal.pages[0]] }

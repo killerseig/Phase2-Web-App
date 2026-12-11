@@ -276,6 +276,10 @@ service cloud.firestore {
       return timecardWeekExists(weekId) && timecardWeekDoc(weekId).data.status == 'submitted';
     }
 
+    match /websiteDraftVersions/current {
+      allow get: if isAdmin();
+    }
+
     match /users/{uid} {
       allow get: if signedIn() && (isSelf(uid) || isAdmin() || isPayroll());
       allow list: if isAdmin() || isPayroll();

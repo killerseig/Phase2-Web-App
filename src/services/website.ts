@@ -1,7 +1,22 @@
+import { doc, onSnapshot } from 'firebase/firestore'
+import { isE2EActive } from '@/testing/e2eRuntime'
 import { httpsCallable } from 'firebase/functions'
 import { requireFirebaseServices } from '@/firebase'
 import type { WebsiteSite } from '@/features/website/types'
 import type { WebsiteRequests, WebsiteResponses } from '@/features/website/commandContracts'
+
+export function subscribeWebsiteDraftVersion(changed: (version: number) => void, failed: () => void) {
+  if (isE2EActive()) {
+    const notify = (event: Event) => changed((event as CustomEvent<number>).detail)
+    window.addEventListener('phase2-test-draft-version', notify)
+    return () => window.removeEventListener('phase2-test-draft-version', notify)
+  }
+  const ref = doc(requireFirebaseServices().db, 'websiteDraftVersions/current')
+  return onSnapshot(ref, snapshot => {
+    const version = snapshot.data()?.version
+    if (Number.isSafeInteger(version)) changed(version)
+  }, failed)
+}
 
 export async function websiteCommand<A extends keyof WebsiteRequests>(
   action: A,

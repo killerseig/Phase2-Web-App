@@ -2,9 +2,8 @@ import { getCurrentScope, onScopeDispose, watch } from 'vue'
 import {
   cloneSortedShopOrderItems,
   getSortedShopOrderItems,
-  type OrderMetaFormState,
 } from '@/features/shopOrders/viewHelpers'
-import { updateShopOrderRecord } from '@/services/shopOrders'
+import { updateShopOrderRecord, type ShopOrderMetaUpdate } from '@/services/shopOrders'
 import type { ShopOrderItemRecord, ShopOrderRecord } from '@/types/domain'
 import type { ReadonlyRef, WritableRef } from '@/types/reactivity'
 import { normalizeError } from '@/utils/normalizeError'
@@ -57,21 +56,14 @@ export function useShopOrderPersistence({
     }
   }
 
-  async function persistOrderMeta(orderId: string, form: OrderMetaFormState) {
+  async function persistOrderMeta(orderId: string, changes: ShopOrderMetaUpdate) {
     const isCurrent = captureContext()
     if (!isCurrent()) return false
     const endMutation = beginMutation()
     setActionError('')
 
     try {
-      await updateShopOrderRecord(
-        orderId,
-        {
-          deliveryDate: form.deliveryDate,
-          comments: form.comments,
-        },
-        getActor(),
-      )
+      await updateShopOrderRecord(orderId, changes, getActor())
       if (isCurrent() && selectedOrder.value?.id === orderId) setActionInfo('Order details saved.')
       return isCurrent()
     } catch (error) {

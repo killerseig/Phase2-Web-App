@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, ref, type EffectScope } from 'vue'
+import { effectScope, nextTick, ref, type EffectScope } from 'vue'
 import { useWebsiteDraftSync } from './useWebsiteDraftSync'
 
 type State = { version: number; draft: string }
@@ -29,6 +29,12 @@ function setup(load = vi.fn<() => Promise<State>>(async (): Promise<State> => ({
   })
   const lifetime = effectScope()
   scopes.push(lifetime)
+  let send: (value: number) => void = () => undefined
+  const detach = vi.fn<() => void>()
+  const subscribe = vi.fn<(notify: (value: number) => void) => () => void>(notify => {
+    send = notify
+    return detach
+  })
   const sync = lifetime.run(() =>
     useWebsiteDraftSync({
       scope: () => scope.value,
@@ -37,11 +43,13 @@ function setup(load = vi.fn<() => Promise<State>>(async (): Promise<State> => ({
       ready: () => ready.value,
       dirty: () => dirty.value,
       blocked: () => blocked.value,
+      subscribe,
       load,
       apply,
     }),
   )!
-  return { scope, snapshot, version, ready, dirty, blocked, apply, load, sync, lifetime }
+  const notify = (value = 2) => { send(value); return sync.check() }
+  return { subscribe, detach, notify, scope, snapshot, version, ready, dirty, blocked, apply, load, sync, lifetime }
 }
 
 beforeEach(() => {
@@ -60,7 +68,7 @@ afterEach(() => {
 describe('shared website draft revalidation', () => {
   it('applies newer versions only while the draft remains clean and idle', async () => {
     const state = setup()
-    await state.sync.check()
+    await state.notify()
     expect(state.apply).toHaveBeenCalledWith({ version: 2, draft: 'Remote' })
     expect(state.snapshot.value).toBe('Remote')
     expect(state.version.value).toBe(2)
@@ -73,13 +81,13 @@ describe('shared website draft revalidation', () => {
     async (key) => {
       const state = setup()
       state[key].value = true
-      await state.sync.check()
+      await state.notify()
       expect(state.apply).not.toHaveBeenCalled()
       expect(state.snapshot.value).toBe('Initial')
       expect(state.version.value).toBe(1)
       expect(state.sync.newerVersion.value).toBe(2)
       state[key].value = false
-      await state.sync.check()
+      await state.notify()
       expect(state.apply).toHaveBeenCalledOnce()
       expect(state.sync.newerVersion.value).toBeNull()
     },
@@ -88,20 +96,20 @@ describe('shared website draft revalidation', () => {
   it('keeps edits begun while the remote read was in flight', async () => {
     const response = deferred()
     const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
-    const request = state.sync.check()
+    const request = state.notify()
     state.snapshot.value = 'Typed while loading'
     state.dirty.value = true
     response.resolve({ version: 3, draft: 'Other administrator' })
     await request
     expect(state.apply).not.toHaveBeenCalled()
     expect(state.snapshot.value).toBe('Typed while loading')
-    expect(state.sync.newerVersion.value).toBe(3)
+    expect(state.sync.newerVersion.value).toBe(2)
   })
 
   it('checks the snapshot even when a caller has not yet marked an edit dirty', async () => {
     const response = deferred()
     const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
-    const request = state.sync.check()
+    const request = state.notify()
     state.snapshot.value = 'Changed snapshot'
     response.resolve({ version: 2, draft: 'Remote' })
     await request
@@ -112,7 +120,7 @@ describe('shared website draft revalidation', () => {
   it('does not replace an editor that started a save or recovery during the read', async () => {
     const response = deferred()
     const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
-    const request = state.sync.check()
+    const request = state.notify()
     state.blocked.value = true
     response.resolve({ version: 2, draft: 'Remote' })
     await request
@@ -123,7 +131,7 @@ describe('shared website draft revalidation', () => {
   it('does not apply a response across a completed local save, even if a newer remote version exists', async () => {
     const response = deferred()
     const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
-    const request = state.sync.check()
+    const request = state.notify(3)
     state.version.value = 2
     response.resolve({ version: 3, draft: 'Remote after local save' })
     await request
@@ -132,69 +140,41 @@ describe('shared website draft revalidation', () => {
     expect(state.sync.newerVersion.value).toBe(3)
   })
 
-  it('ignores equal, older, and out-of-order versions and clears a superseded notice', async () => {
-    const load = vi.fn<() => Promise<State>>(async (): Promise<State> => ({ version: 5, draft: 'Latest' }))
-    const state = setup(load)
-    state.dirty.value = true
-    await state.sync.check()
-    expect(state.sync.newerVersion.value).toBe(5)
-    state.dirty.value = false
-    load.mockResolvedValue({ version: 4, draft: 'Older response' })
-    await state.sync.check()
-    expect(state.apply).not.toHaveBeenCalled()
-    expect(state.sync.newerVersion.value).toBe(5)
-    state.version.value = 5
-    expect(state.sync.newerVersion.value).toBeNull()
-    load.mockResolvedValue({ version: 5, draft: 'Same version' })
-    await state.sync.check()
-    load.mockResolvedValue({ version: 3, draft: 'Stale response' })
-    await state.sync.check()
-    expect(state.apply).not.toHaveBeenCalled()
-    expect(state.sync.newerVersion.value).toBeNull()
-  })
-
-  it('coalesces focus, visibility, reconnect, polling and manual checks into one request', async () => {
-    const response = deferred()
-    const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
-    const request = state.sync.check()
-    window.dispatchEvent(new Event('focus'))
-    document.dispatchEvent(new Event('visibilitychange'))
-    window.dispatchEvent(new Event('online'))
-    await vi.advanceTimersByTimeAsync(30_000)
-    expect(state.load).toHaveBeenCalledOnce()
-    expect(state.sync.checking.value).toBe(true)
-    response.resolve({ version: 2, draft: 'Remote' })
-    await request
-    expect(state.apply).toHaveBeenCalledOnce()
-  })
-
-  it('polls only a ready, visible, online, authenticated editor and rechecks on return', async () => {
+  it('performs no draft loads over an idle hour, including focus and reconnect events', async () => {
     const state = setup()
-    state.ready.value = false
-    await vi.advanceTimersByTimeAsync(30_000)
-    state.ready.value = true
-    visibility = 'hidden'
-    await vi.advanceTimersByTimeAsync(30_000)
-    visibility = 'visible'
-    online = false
+    await state.notify(1)
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    window.dispatchEvent(new Event('online'))
     window.dispatchEvent(new Event('focus'))
-    await vi.advanceTimersByTimeAsync(30_000)
-    online = true
-    state.scope.value = ''
-    await vi.advanceTimersByTimeAsync(30_000)
-    expect(state.load).not.toHaveBeenCalled()
-    state.scope.value = 'project:admin'
     document.dispatchEvent(new Event('visibilitychange'))
-    await state.sync.check()
+    await state.notify(0)
+    expect(state.load).not.toHaveBeenCalled()
+    expect(state.subscribe).toHaveBeenCalledOnce()
+    await state.notify(2)
+    await state.notify(2)
     expect(state.load).toHaveBeenCalledOnce()
-    await vi.advanceTimersByTimeAsync(30_000)
-    expect(state.load).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the latest notification when changes arrive during a read', async () => {
+    const response = deferred()
+    const load = vi.fn<() => Promise<State>>(async () => ({version: 4, draft: 'Latest'}))
+    load.mockReturnValueOnce(response.promise)
+    const state = setup(load)
+    const first = state.notify(2)
+    await Promise.resolve()
+    void state.notify(4)
+    void state.notify(3)
+    response.resolve({version: 2, draft: 'Superseded'})
+    await first
+    await state.sync.check()
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(state.apply).toHaveBeenCalledExactlyOnceWith({version: 4, draft: 'Latest'})
   })
 
   it('does not apply when the editor becomes hidden or offline before the response', async () => {
     const response = deferred()
     const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
-    const request = state.sync.check()
+    const request = state.notify()
     await Promise.resolve()
     visibility = 'hidden'
     response.resolve({ version: 2, draft: 'Remote' })
@@ -202,7 +182,7 @@ describe('shared website draft revalidation', () => {
     expect(state.apply).not.toHaveBeenCalled()
     visibility = 'visible'
     online = false
-    await state.sync.check()
+    await state.notify()
     expect(state.load).toHaveBeenCalledOnce()
   })
 
@@ -210,12 +190,12 @@ describe('shared website draft revalidation', () => {
     const load = vi.fn<() => Promise<State>>(async (): Promise<State> => ({ version: 2, draft: 'Remote' }))
     load.mockRejectedValueOnce(new Error('Network unavailable'))
     const state = setup(load)
-    await state.sync.check()
+    await state.notify()
     expect(state.snapshot.value).toBe('Initial')
     expect(state.sync.checking.value).toBe(false)
-    expect(state.sync.newerVersion.value).toBeNull()
+    expect(state.sync.newerVersion.value).toBe(2)
     window.dispatchEvent(new Event('online'))
-    await state.sync.check()
+    await state.notify()
     expect(state.load).toHaveBeenCalledTimes(2)
     expect(state.apply).toHaveBeenCalledOnce()
   })
@@ -225,16 +205,17 @@ describe('shared website draft revalidation', () => {
     const newResponse = deferred()
     const load = vi.fn<() => Promise<State>>(() => oldResponse.promise).mockImplementationOnce(() => oldResponse.promise)
     const state = setup(load)
-    const oldRequest = state.sync.check()
+    const oldRequest = state.notify()
     await Promise.resolve()
     state.scope.value = 'project:other-admin'
     load.mockImplementation(() => newResponse.promise)
-    const newRequest = state.sync.check()
+    await nextTick()
+    const newRequest = state.notify()
     oldResponse.resolve({ version: 100, draft: 'Old account' })
     await oldRequest
     expect(state.apply).not.toHaveBeenCalled()
     expect(state.sync.checking.value).toBe(true)
-    expect(state.sync.newerVersion.value).toBeNull()
+    expect(state.sync.newerVersion.value).toBe(2)
     newResponse.resolve({ version: 2, draft: 'Current account' })
     await newRequest
     expect(state.apply).toHaveBeenCalledWith({ version: 2, draft: 'Current account' })
@@ -244,7 +225,7 @@ describe('shared website draft revalidation', () => {
   it('invalidates a request even when an account changes away and back', async () => {
     const response = deferred()
     const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
-    const request = state.sync.check()
+    const request = state.notify()
     await Promise.resolve()
     state.scope.value = ''
     state.scope.value = 'project:admin'
@@ -255,12 +236,12 @@ describe('shared website draft revalidation', () => {
 
   it('does not start queued reads after stopping or changing accounts', async () => {
     const state = setup()
-    const oldRequest = state.sync.check()
+    const oldRequest = state.notify()
     state.scope.value = ''
     await oldRequest
     expect(state.load).not.toHaveBeenCalled()
     state.scope.value = 'project:admin'
-    const request = state.sync.check()
+    const request = state.notify()
     state.sync.stop()
     await request
     expect(state.load).not.toHaveBeenCalled()
@@ -271,7 +252,7 @@ describe('shared website draft revalidation', () => {
     async (mode) => {
       const response = deferred()
       const state = setup(vi.fn<() => Promise<State>>(() => response.promise))
-      const request = state.sync.check()
+      const request = state.notify()
       await Promise.resolve()
       if (mode === 'stop') state.sync.stop()
       else state.lifetime.stop()
@@ -281,7 +262,8 @@ describe('shared website draft revalidation', () => {
       window.dispatchEvent(new Event('online'))
       document.dispatchEvent(new Event('visibilitychange'))
       await vi.advanceTimersByTimeAsync(90_000)
-      await state.sync.check()
+      await state.notify()
+      expect(state.detach).toHaveBeenCalledOnce()
       expect(state.load).toHaveBeenCalledOnce()
       expect(state.apply).not.toHaveBeenCalled()
       expect(state.sync.checking.value).toBe(false)
